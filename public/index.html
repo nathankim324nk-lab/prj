@@ -14,9 +14,16 @@
   <header class="site-header">
     <div class="page-width header-inner">
       <span class="wordmark"><span class="brand-icon" aria-hidden="true"><span class="icon icon-calendar"></span></span>하루<span class="wordmark-detail">플래너</span></span>
-      <button type="button" class="button button-outline today-button" id="go-today">
-        <span class="icon icon-calendar" aria-hidden="true"></span> 오늘로 이동
-      </button>
+      <!-- [수정] e-캠퍼스 연동 버튼과 기존 '오늘로 이동' 버튼을 가로로 나란히 배치 -->
+      <div style="display: flex; gap: 0.5rem;">
+        <!-- [추가] 클릭 시 학번/비밀번호 입력 모달(#ecampus-dialog)을 여는 버튼 -->
+        <button type="button" class="button button-primary" id="sync-ecampus">
+          e-캠퍼스 과제 가져오기
+        </button>
+        <button type="button" class="button button-outline today-button" id="go-today">
+          <span class="icon icon-calendar" aria-hidden="true"></span> 오늘로 이동
+        </button>
+      </div>
     </div>
   </header>
 
@@ -111,6 +118,23 @@
           </div>
           <textarea id="daily-note" rows="3" maxlength="2000" placeholder="기억해 둘 내용을 적어 보세요."></textarea>
         </section>
+
+        <!-- [추가] e-캠퍼스에서 불러온 공지/알림과 쪽지를 탭으로 전환하며 확인하는 카드 -->
+        <section class="card ecampus-feed-card" aria-labelledby="ecampus-feed-title" style="padding: 1.25rem;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: .75rem;">
+            <h2 id="ecampus-feed-title">e-캠퍼스 소식</h2>
+            <!-- 공지/알림 탭과 쪽지 탭 전환 버튼 및 개수 배지 -->
+            <div class="task-filters" id="ecampus-feed-tabs" role="group" style="margin-top: 0; padding: 0;">
+              <button type="button" data-feed="notices" aria-pressed="true">공지/알림 <span id="notice-count">0</span></button>
+              <button type="button" data-feed="messages" aria-pressed="false">쪽지 <span id="message-count">0</span></button>
+            </div>
+          </div>
+          <!-- 크롤링된 공지/알림 또는 쪽지 목록이 동적으로 렌더링되는 영역 -->
+          <ul id="ecampus-feed-list" style="margin: 0; padding: 0; list-style: none; max-height: 15rem; overflow-y: auto; display: flex; flex-direction: column; gap: .6rem;">
+            <li style="color: var(--muted); font-size: .875rem;">상단의 'e-캠퍼스 과제 가져오기'를 누르면 공지와 쪽지가 표시됩니다.</li>
+          </ul>
+        </section>
+
       </div>
     </div>
   </main>
@@ -152,6 +176,34 @@
     </form>
   </dialog>
 
+<!-- [추가] 창원대 e-캠퍼스 학번과 비밀번호를 안전하게 입력받기 위한 전용 모달 창 -->
+  <dialog id="ecampus-dialog" aria-labelledby="ecampus-dialog-title">
+    <form id="ecampus-form" style="padding: 1.5rem;">
+      <div class="dialog-header">
+        <h2 id="ecampus-dialog-title">e-캠퍼스 과제 가져오기</h2>
+        <button type="button" class="icon-button" id="close-ecampus-dialog" aria-label="닫기" title="닫기">
+          <span class="icon icon-close" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <!-- 학번 입력 필드 -->
+      <label for="ecampus-id" style="display: block; margin: 0 0 .4rem; font-size: .875rem; font-weight: 650;">창원대 학번</label>
+      <input id="ecampus-id" name="studentId" type="text" placeholder="학번을 입력하세요" required style="width: 100%; min-height: 2.75rem; padding: .5rem .65rem; border: 1px solid var(--line); margin-bottom: 1rem;">
+
+      <!-- 비밀번호 입력 필드 (마스킹 처리) -->
+      <label for="ecampus-pw" style="display: block; margin: 0 0 .4rem; font-size: .875rem; font-weight: 650;">비밀번호</label>
+      <input id="ecampus-pw" name="password" type="password" placeholder="e-캠퍼스 비밀번호를 입력하세요" required style="width: 100%; min-height: 2.75rem; padding: .5rem .65rem; border: 1px solid var(--line);">
+
+      <!-- 크롤링 진행 상태 및 로그인 실패 에러 안내 문구 영역 -->
+      <p id="ecampus-status" role="status" style="margin-top: .75rem; font-size: .875rem; color: var(--muted);"></p>
+
+      <div class="dialog-actions">
+        <button type="button" class="button button-outline" id="cancel-ecampus-dialog">취소</button>
+        <button type="submit" class="button button-primary" id="submit-ecampus-sync">가져오기</button>
+      </div>
+    </form>
+  </dialog>
+  
   <template id="task-template">
     <li class="task-row">
       <input class="task-check" type="checkbox">

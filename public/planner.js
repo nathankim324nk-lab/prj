@@ -374,4 +374,154 @@ byId('category-filter').addEventListener('change', (event) => {
     renderTasks();
 }); // 카테고리가 변경된걸 감지하고 해당 값을 변수에 저장후 할일을 다시 출력
 
+// [추가] e-캠퍼스 연동 모달 제어, 크롤링 API 요청, 공지/쪽지 피드 렌더링 로직
+const syncBtn = byId('sync-ecampus');
+const ecampusDialog = byId('ecampus-dialog');
+const ecampusForm = byId('ecampus-form');
+const ecampusStatus = byId('ecampus-status');
+const ecampusSubmitBtn = byId('submit-ecampus-sync');
+const feedTabs = byId('ecampus-feed-tabs');
+const feedList = byId('ecampus-feed-list');
+let activeFeedTab = 'notices'; // 현재 선택된 e-캠퍼스 소식 탭 ('notices' 또는 'messages')
+
+// [추가] 저장된 공지/알림 및 쪽지 목록을 오른쪽 'e-캠퍼스 소식' 카드에 출력하는 함수
+function renderEcampusFeed() {
+  if (!feedList || !feedTabs) return;
+  const notices = Array.isArray(data.notices) ? data.notices : [];
+  const messages = Array.isArray(data.messages) ? data.messages : [];
+
+  // 탭 옆에 공지/알림 및 쪽지 총 개수 표시
+  byId('notice-count').textContent = notices.length;
+  byId('message-count').textContent = messages.length;
+
+  // 선택된 탭 버튼 활성화 스타일 반영
+  for (const btn of feedTabs.querySelectorAll('button')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.feed === activeFeedTab));
+  }
+
+  const items = activeFeedTab === 'notices' ? notices : messages;
+  if (items.length === 0) {
+    feedList.innerHTML = `<li style="color: var(--muted); font-size: .875rem;">불러온 ${activeFeedTab === 'notices' ? '공지/알림이' : '쪽지가'} 없습니다.</li>`;
+    return;
+  }
+
+  // 각 공지 또는 쪽지 항목을 리스트 아이템(li)으로 생성하여 삽입
+  feedList.replaceChildren(...items.map((item) => {
+    const li = document.createElement('li');
+    li.style.cssText = 'padding: .55rem .65rem; border: 1px solid var(--line); font-size: .85rem; line-height: 1.4;';
+
+    const title = activeFeedTab === 'notices' ? item.course : item.sender;
+    const header = document.createElement('div');
+    header.style.cssText = 'display: flex; justify-content: space-between; gap: .5rem; font-weight: 650; margin-bottom: .2rem;';
+
+    // 원본 링크가 있으면 클릭 시 새 탭에서 해당 e-캠퍼스 게시글/쪽지로 바로 이동
+    const titleEl = item.url ? document.createElement('a') : document.createElement('span');
+    titleEl.textContent = title;
+    if (item.url) {
+      titleEl.href = item.url;
+      titleEl.target = '_blank';
+      titleEl.rel = 'noopener noreferrer';
+      titleEl.style.textDecoration = 'underline';
+    }
+
+    const timeEl = document.createElement('span');
+    timeEl.textContent = item.time;
+    timeEl.style.cssText = 'color: var(--muted); font-weight: 400; font-size: .75rem; white-space: nowrap;';
+
+    // 본문 내용은 최대 2줄까지만 깔끔하게 표시
+    const bodyEl = document.createElement('p');
+    bodyEl.textContent = item.content;
+    bodyEl.style.cssText = 'color: var(--muted); margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;';
+
+    header.append(titleEl, timeEl);
+    li.append(header, bodyEl);
+    return li;
+  }));
+}
+
+// [추가] '공지/알림' 탭과 '쪽지' 탭 전환 클릭 이벤트
+if (feedTabs) {
+  feedTabs.addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-feed]');
+    if (!btn) return;
+    activeFeedTab = btn.dataset.feed;
+    renderEcampusFeed();
+  });
+}
+
+// [추가] 상단 버튼 클릭 시 입력 모달을 열고, 제출 시 백엔드 크롤링 API와 통신
+if (syncBtn && ecampusDialog && ecampusForm) {
+  syncBtn.addEventListener('click', () => {
+    ecampusForm.reset();
+    ecampusStatus.textContent = '';
+    ecampusDialog.showModal();
+    byId('ecampus-id').focus();
+  });
+
+  // 모달 닫기 및 취소 버튼 이벤트
+  byId('close-ecampus-dialog').addEventListener('click', () => ecampusDialog.close());
+  byId('cancel-ecampus-dialog').addEventListener('click', () => ecampusDialog.close());
+
+  // 학번/비밀번호 폼 제출 시 서버(/api/ecampus/sync)로 크롤링 요청
+  ecampusForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const studentId = byId('ecampus-id').value.trim();
+    const password = byId('ecampus-pw').value;
+    if (!studentId || !password) return;
+
+    // 중복 요청 방지를 위해 버튼 비활성화 및 안내 문구 표시
+    ecampusSubmitBtn.disabled = true;
+    ecampusSubmitBtn.textContent = '불러오는 중...';
+    ecampusStatus.textContent = 'e-캠퍼스에서 과제, 공지, 쪽지를 모두 가져오는 중입니다...';
+
+    try {
+      const response = await fetch('/api/ecampus/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ studentId, password })
+      });
+
+      // 로그인 실패 등 서버 에러 응답 시 모달 내부에 오류 메시지 표시
+      if (!response.ok) {
+        ecampusStatus.textContent = await response.text();
+        return;
+      }
+
+      const result = await response.json();
+      // 받아온 과제(중복 제외), 공지/알림, 쪽지 데이터를 localStorage에 저장
+      changeData((planner) => {
+        for (const item of result.tasks) {
+          const isDuplicate = planner.tasks.some(
+            (t) => t.title === item.title && t.date === item.date
+          );
+          if (!isDuplicate) {
+            planner.tasks.push({
+              id: crypto.randomUUID(),
+              title: item.title,
+              date: item.date,
+              time: item.time,
+              category: item.category,
+              done: false
+            });
+          }
+        }
+        planner.notices = result.notices || [];
+        planner.messages = result.messages || [];
+      });
+
+      // 달력·할 일 목록과 e-캠퍼스 소식 카드를 모두 최신 데이터로 갱신
+      render();
+      renderEcampusFeed();
+      ecampusDialog.close();
+      alert(result.message);
+    } catch {
+      ecampusStatus.textContent = '서버와 통신할 수 없습니다.';
+    } finally {
+      ecampusSubmitBtn.disabled = false;
+      ecampusSubmitBtn.textContent = '가져오기';
+    }
+  });
+}
+
 render();
+renderEcampusFeed(); // [추가] 페이지 초기 로드 시 저장된 e-캠퍼스 공지/쪽지 피드 출력

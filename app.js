@@ -1,6 +1,8 @@
 const express = require('express');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
+// [추가] 창원대 e-캠퍼스에서 과제, 전체 알림(공지), 쪽지를 모두 크롤링해 오는 모듈 불러오기
+const { fetchEcampusAll } = require('./ecampusCrawler');
 
 const app = express();
 
@@ -92,6 +94,29 @@ app.get('/auth/me', (req, res) => {
 app.post('/auth/logout', (req, res) => {
     sessions.delete(sessionId(req));
     res.clearCookie(cookieName, cookieOptions).send({ message: '로그아웃 성공' });
+});
+
+// [수정] 학번과 비밀번호를 받아 창원대 e-캠퍼스의 과제·공지/알림·쪽지를 한 번에 크롤링해 반환하는 API
+app.post('/api/ecampus/sync', async (req, res) => {
+    const { studentId, password } = req.body;
+    // 학번이나 비밀번호가 비어있으면 400 에러 반환
+    if (!studentId || !password) {
+        return res.status(400).send('학번과 비밀번호를 모두 입력해 주세요.');
+    }
+
+    try {
+        // Puppeteer 크롤러를 실행해 과제(tasks), 공지/알림(notices), 쪽지(messages) 목록 추출
+        const { tasks, notices, messages } = await fetchEcampusAll(studentId, password);
+        res.send({
+            message: `과제 ${tasks.length}개, 알림 ${notices.length}개, 쪽지 ${messages.length}개를 가져왔습니다.`,
+            tasks,
+            notices,
+            messages
+        });
+    } catch (error) {
+        // 로그인 실패 또는 크롤링 오류 발생 시 에러 메시지 반환
+        res.status(500).send(error.message || 'e-캠퍼스 연동 중 오류가 발생했습니다.');
+    }
 });
 
 // 계정별 플래너 데이터 조회
