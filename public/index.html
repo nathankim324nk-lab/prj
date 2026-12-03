@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8f5">
+  <title>하루 플래너</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/planner.css">
+  <script src="/planner.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="page-width header-inner">
+      <span class="wordmark"><span class="brand-icon" aria-hidden="true"><span class="icon icon-calendar"></span></span>하루<span class="wordmark-detail">플래너</span></span>
+      <button type="button" class="button button-outline today-button" id="go-today">
+        <span class="icon icon-calendar" aria-hidden="true"></span> 오늘로 이동
+      </button>
+    </div>
+  </header>
+
+  <main class="page-width">
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-content">
+        <time class="hero-date" id="today-date"></time>
+        <h1 id="page-title">나의 플래너</h1>
+        <div class="today-progress">
+          <div class="progress-heading"><span>오늘의 진행률</span><span id="progress-count"></span></div>
+          <progress id="progress-bar" max="1" value="0" aria-label="오늘의 진행률"></progress>
+        </div>
+      </div>
+    </section>
+
+    <p class="storage-warning" id="storage-warning" role="status" hidden></p>
+
+    <div class="planner-layout">
+      <section class="card tasks-card" aria-labelledby="tasks-title">
+        <div class="tasks-header">
+          <div>
+            <p class="selected-date" id="selected-date" aria-live="polite"></p>
+            <h2 id="tasks-title">할 일</h2>
+          </div>
+          <button type="button" class="button button-primary" id="add-task">
+            <span class="icon icon-plus" aria-hidden="true"></span> 할 일 추가
+          </button>
+        </div>
+
+        <div class="task-filters" id="task-filters" role="group" aria-label="완료 상태">
+          <button type="button" data-filter="all" aria-pressed="true">전체 <span></span></button>
+          <button type="button" data-filter="open" aria-pressed="false">미완료 <span></span></button>
+          <button type="button" data-filter="done" aria-pressed="false">완료 <span></span></button>
+        </div>
+
+        <ul class="task-list" id="task-list" aria-label="선택한 날짜의 할 일"></ul>
+        <div class="empty-state" id="empty-state" hidden>
+          <span class="empty-icon" aria-hidden="true"><span class="icon icon-note"></span></span>
+          <p id="empty-message"></p>
+        </div>
+        <div class="task-footer" id="task-footer" hidden>
+          <button type="button" class="text-button" id="clear-examples">예시 할 일 지우기</button>
+        </div>
+      </section>
+
+      <div class="side-column">
+        <section class="card calendar-card" aria-labelledby="calendar-title">
+          <div class="calendar-header">
+            <h2 id="calendar-title" aria-live="polite"></h2>
+            <div class="month-controls">
+              <button type="button" class="icon-button" id="previous-month" aria-label="이전 달" title="이전 달"><span class="icon icon-chevron previous" aria-hidden="true"></span></button>
+              <button type="button" class="icon-button" id="next-month" aria-label="다음 달" title="다음 달"><span class="icon icon-chevron" aria-hidden="true"></span></button>
+            </div>
+          </div>
+          <div class="weekday-labels" aria-hidden="true">
+            <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+          </div>
+          <div class="calendar-days" id="calendar-days" role="group" aria-label="날짜 선택"></div>
+        </section>
+
+        <section class="card note-card" aria-labelledby="note-title">
+          <div class="note-header">
+            <h2 id="note-title"><span class="icon icon-note" aria-hidden="true"></span><label for="daily-note">메모</label></h2>
+            <span class="note-status" id="note-status"></span>
+          </div>
+          <textarea id="daily-note" rows="3" maxlength="2000" placeholder="기억해 둘 내용을 적어 보세요."></textarea>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="task-dialog" aria-labelledby="dialog-title">
+    <form id="task-form">
+      <div class="dialog-header">
+        <h2 id="dialog-title">할 일 추가</h2>
+        <button type="button" class="icon-button" id="close-dialog" aria-label="닫기" title="닫기"><span class="icon icon-close" aria-hidden="true"></span></button>
+      </div>
+      <label for="task-title">할 일</label>
+      <input id="task-title" name="title" type="text" maxlength="100" placeholder="할 일을 입력하세요" required autofocus>
+
+      <div class="form-row">
+        <div class="form-field">
+          <label for="task-date">날짜</label>
+          <input id="task-date" name="date" type="date" min="0001-01-01" max="9999-12-31" required>
+        </div>
+        <div class="form-field">
+          <label for="task-time">시간 <span>(선택)</span></label>
+          <input id="task-time" name="time" type="time">
+        </div>
+      </div>
+
+      <label for="task-category">분류</label>
+      <div class="select-field">
+        <select id="task-category" name="category">
+          <option value="personal">개인</option>
+          <option value="work">업무</option>
+          <option value="life">생활</option>
+        </select>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" class="text-button delete-button" id="delete-task" hidden>삭제</button>
+        <button type="button" class="button button-outline" id="cancel-dialog">취소</button>
+        <button type="submit" class="button button-primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="task-template">
+    <li class="task-row">
+      <input class="task-check" type="checkbox">
+      <div class="task-detail">
+        <span class="task-title"></span>
+        <time class="task-time"></time>
+      </div>
+      <span class="category"></span>
+      <button type="button" class="icon-button task-edit" title="수정"><span class="icon icon-edit" aria-hidden="true"></span></button>
+    </li>
+  </template>
+</body>
+</html>

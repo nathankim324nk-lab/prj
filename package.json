@@ -1,10 +1,10 @@
 {
   "name": "prj",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "하루 개인 플래너",
+  "main": "app.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node app.js"
   },
   "keywords": [],
   "author": "",
