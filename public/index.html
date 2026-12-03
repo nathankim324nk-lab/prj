@@ -8,6 +8,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/planner.css">
   <script src="/planner.js" defer></script>
+    <script src="/auth.js" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -20,6 +21,23 @@
   </header>
 
   <main class="page-width">
+    <section class="auth-panel" id="auth-panel" aria-labelledby="auth-title" hidden>
+      <h2 id="auth-title">로그인</h2>
+      <form id="auth-form">
+        <label>아이디 <input name="username" autocomplete="username" required></label>
+        <label>비밀번호 <input name="password" type="password" autocomplete="current-password" required></label>
+        <label id="auth-nickname" hidden>닉네임 <input name="nickname" autocomplete="nickname" disabled></label>
+        <div class="auth-actions">
+          <button type="submit" class="button button-primary" id="auth-submit">로그인</button>
+          <button type="button" class="button button-outline" id="auth-switch">회원가입으로 전환</button>
+        </div>
+      </form>
+      <div class="auth-actions" id="auth-session" hidden>
+        <p id="auth-user"></p>
+        <button type="button" class="button button-outline" id="auth-logout">로그아웃</button>
+      </div>
+      <p id="auth-status" role="status"></p>
+    </section>
     <section class="hero" aria-labelledby="page-title">
       <div class="hero-content">
         <time class="hero-date" id="today-date"></time>
@@ -59,7 +77,7 @@
           <option value="work">업무</option>
           <option value="life">생활</option>
         </select>
-        </div> // 카테고리 클래스 추가
+        </div> 
 
         <ul class="task-list" id="task-list" aria-label="선택한 날짜의 할 일"></ul>
         <div class="empty-state" id="empty-state" hidden>

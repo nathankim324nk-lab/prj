@@ -1,0 +1,109 @@
+const authPanel = document.querySelector('#auth-panel');
+const authForm = document.querySelector('#auth-form');
+const authTitle = document.querySelector('#auth-title');
+const authNickname = document.querySelector('#auth-nickname');
+const authSubmit = document.querySelector('#auth-submit');
+const authSwitch = document.querySelector('#auth-switch');
+const authSession = document.querySelector('#auth-session');
+const authUser = document.querySelector('#auth-user');
+const authLogout = document.querySelector('#auth-logout');
+const authStatus = document.querySelector('#auth-status');
+const passwordField = authForm.elements.namedItem('password');
+const nicknameField = authForm.elements.namedItem('nickname');
+let registering = false;
+
+function setRegistrationMode(enabled) {
+    registering = enabled;
+    authTitle.textContent = enabled ? '회원가입' : '로그인';
+    authSubmit.textContent = authTitle.textContent;
+    authSwitch.textContent = enabled ? '로그인으로 전환' : '회원가입으로 전환';
+    authNickname.hidden = !enabled;
+    nicknameField.disabled = !enabled;
+    nicknameField.required = enabled;
+    passwordField.autocomplete = enabled ? 'new-password' : 'current-password';
+    passwordField.value = '';
+}
+
+function showSession(user) {
+    setRegistrationMode(false);
+    authTitle.textContent = user ? '계정' : '로그인';
+    authForm.hidden = Boolean(user);
+    authSession.hidden = !user;
+    authUser.textContent = user ? user.nickname : '';
+    authPanel.hidden = false;
+}
+
+async function postAuth(action, data) {
+    const response = await fetch(`/auth/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+        authStatus.textContent = await response.text();
+        return null;
+    }
+    return response.json();
+}
+
+authSwitch.addEventListener('click', () => {
+    setRegistrationMode(!registering);
+    authStatus.textContent = '';
+});
+
+authForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (authSubmit.disabled) return;
+    const data = Object.fromEntries(new FormData(authForm));
+    authSubmit.disabled = true;
+    authSwitch.disabled = true;
+    authStatus.textContent = '';
+    try {
+        const result = await postAuth(registering ? 'register' : 'login', data);
+        if (!result) return;
+        if (registering) {
+            showSession(null);
+            authStatus.textContent = '회원가입이 완료되었습니다. 로그인해 주세요.';
+        } else {
+            authForm.reset();
+            showSession(result.user);
+            authStatus.textContent = '로그인되었습니다.';
+        }
+    } catch {
+        authStatus.textContent = '서버에 연결할 수 없습니다.';
+    } finally {
+        authSubmit.disabled = false;
+        authSwitch.disabled = false;
+    }
+});
+
+authLogout.addEventListener('click', async () => {
+    authLogout.disabled = true;
+    authStatus.textContent = '';
+    try {
+        if (await postAuth('logout', {})) {
+            showSession(null);
+            authStatus.textContent = '로그아웃되었습니다.';
+        }
+    } catch {
+        authStatus.textContent = '서버에 연결할 수 없습니다.';
+    } finally {
+        authLogout.disabled = false;
+    }
+});
+
+async function restoreSession() {
+    try {
+        const response = await fetch('/auth/me', { cache: 'no-store' });
+        if (response.ok) {
+            showSession((await response.json()).user);
+        } else if (response.status === 401) {
+            showSession(null);
+        }
+    } catch {
+        showSession(null);
+        authStatus.textContent = '로그인 상태를 확인할 수 없습니다.';
+    }
+}
+
+restoreSession();
