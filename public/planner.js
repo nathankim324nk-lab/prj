@@ -20,6 +20,7 @@ let today = dateKey(new Date());
 let selectedDate = today;
 let calendarMonth = monthStart(today);
 let filter = 'all';
+let categoryFilter = 'all'; // 카테고리 저장 변수 (초기값은 all/전체)
 let editingTaskId = null;
 let savedLocally = true;
 let data = readData();
@@ -120,7 +121,10 @@ function renderTasks() {
   const label = shortDateFormat.format(localDate(selectedDate));
   if (date.textContent !== label) date.textContent = label;
 
-  const tasks = data.tasks.filter((task) => task.date === selectedDate);
+  const tasks = data.tasks.filter((task) =>
+    task.date === selectedDate && // 선택한 날짜와 할일 날짜가 일치하는지 
+    (categoryFilter === 'all' || task.category === categoryFilter) //전체 카테고리이거나 선택한 카테고리가 일치한지
+  ); 
   const completed = tasks.filter((task) => task.done).length;
   const counts = { all: tasks.length, open: tasks.length - completed, done: completed };
 
@@ -364,5 +368,10 @@ window.addEventListener('storage', (event) => {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && today !== dateKey(new Date())) render();
 });
+
+byId('category-filter').addEventListener('change', (event) => {
+    categoryFilter = event.target.value;
+    renderTasks();
+}); // 카테고리가 변경된걸 감지하고 해당 값을 변수에 저장후 할일을 다시 출력
 
 render();

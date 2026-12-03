@@ -51,6 +51,16 @@
           <button type="button" data-filter="done" aria-pressed="false">완료 <span></span></button>
         </div>
 
+        <div class="category-filter">
+          <label for="category-filter">카테고리</label>
+          <select id="category-filter">
+          <option value="all">전체</option>
+          <option value="personal">개인</option>
+          <option value="work">업무</option>
+          <option value="life">생활</option>
+        </select>
+        </div> // 카테고리 클래스 추가
+
         <ul class="task-list" id="task-list" aria-label="선택한 날짜의 할 일"></ul>
         <div class="empty-state" id="empty-state" hidden>
           <span class="empty-icon" aria-hidden="true"><span class="icon icon-note"></span></span>
