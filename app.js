@@ -293,7 +293,7 @@ app.delete('/user/:id', (request, response) => {
 });
 
 function startServer(defaultPort = 4173) {
-    const host = '127.0.0.1';
+    const host = '0.0.0.0'; // render에 올린다고 포트를 잠깐 0.0.0.0으로 설정할게.
     const port = Number(process.env.PORT ?? defaultPort);
     const server = app.listen(port, host, () => {
         console.log(`Server running at http://${host}:${server.address().port}`);
