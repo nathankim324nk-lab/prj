@@ -11,28 +11,28 @@ const holidays = {};
 const loadedYears = new Set();
 
 async function loadHolidays(year) {
-    if (loadedYears.has(year)) return;
+  if (loadedYears.has(year)) return;
 
-    loadedYears.add(year);
+  loadedYears.add(year);
 
-    try {
-        const response = await fetch(`/api/holidays/${year}`);
+  try {
+    const response = await fetch(`/api/holidays/${year}`);
 
-        if (!response.ok) {
-            throw new Error('공휴일 조회 실패');
-        }
-
-        const result = await response.json();
-
-        for (const holiday of result) {
-            holidays[holiday.date] = holiday.localName;
-        }
-
-        renderCalendar();
-    } catch (error) {
-        loadedYears.delete(year);
-        console.error(error);
+    if (!response.ok) {
+      throw new Error('공휴일 조회 실패');
     }
+
+    const result = await response.json();
+
+    for (const holiday of result) {
+      holidays[holiday.date] = holiday.localName;
+    }
+
+    renderCalendar();
+  } catch (error) {
+    loadedYears.delete(year);
+    console.error(error);
+  }
 }
 
 const byId = (id) => document.getElementById(id);
@@ -51,10 +51,11 @@ let filter = 'all';
 let categoryFilter = 'all'; // 카테고리 저장 변수 (초기값은 all/전체)
 let editingTaskId = null;
 let savedLocally = true;
+let currentUser = null;
 let data = readData();
 
 if (!data) {
-  data = { tasks: exampleTasks(), notes: {} };
+  data = { tasks: exampleTasks(), notes: {}, notices: [], messages: [] };
   saveData();
 }
 
@@ -99,14 +100,23 @@ function exampleTasks() {
   }));
 }
 
+function activeStorageKey() {
+  return currentUser ? `${storageKey}:${currentUser.username}` : storageKey;
+}
+
 function readData() {
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey));
+    const saved = JSON.parse(localStorage.getItem(activeStorageKey()));
     if (Array.isArray(saved?.tasks) && saved.notes && typeof saved.notes === 'object') {
-      return saved;
+      return {
+        tasks: saved.tasks,
+        notes: saved.notes,
+        notices: Array.isArray(saved.notices) ? saved.notices : [],
+        messages: Array.isArray(saved.messages) ? saved.messages : [],
+      };
     }
   } catch {
-    // The planner can still run in memory when browser storage is unavailable.
+    // 브라우저 저장소를 사용할 수 없는 경우 메모리에서 동작
   }
   return null;
 }
@@ -114,7 +124,7 @@ function readData() {
 function saveData() {
   const warning = byId('storage-warning');
   try {
-    localStorage.setItem(storageKey, JSON.stringify(data));
+    localStorage.setItem(activeStorageKey(), JSON.stringify(data));
     savedLocally = true;
     warning.hidden = true;
   } catch {
@@ -150,9 +160,9 @@ function renderTasks() {
   if (date.textContent !== label) date.textContent = label;
 
   const tasks = data.tasks.filter((task) =>
-    task.date === selectedDate && // 선택한 날짜와 할일 날짜가 일치하는지 
-    (categoryFilter === 'all' || task.category === categoryFilter) //전체 카테고리이거나 선택한 카테고리가 일치한지
-  ); 
+    task.date === selectedDate &&
+    (categoryFilter === 'all' || task.category === categoryFilter)
+  );
   const completed = tasks.filter((task) => task.done).length;
   const counts = { all: tasks.length, open: tasks.length - completed, done: completed };
 
@@ -209,7 +219,9 @@ function taskRow(task) {
 }
 
 function renderCalendar() {
-  byId('calendar-jump').value = selectedDate;
+  const jumpEl = byId('calendar-jump');
+  if (jumpEl) jumpEl.value = selectedDate;
+
   const calendarTitle = byId('calendar-title');
   const monthLabel = monthFormat.format(calendarMonth);
   if (calendarTitle.textContent !== monthLabel) calendarTitle.textContent = monthLabel;
@@ -242,18 +254,20 @@ function renderCalendar() {
     button.classList.toggle('is-outside', date.getMonth() !== calendarMonth.getMonth());
     button.classList.toggle('has-tasks', hasTasks);
     button.textContent = date.getDate();
+
     // 공휴일 및 주말 표시
     if (holidays[key] || date.getDay() === 0 || date.getDay() === 6) {
-    button.classList.add('is-holiday');
+      button.classList.add('is-holiday');
 
-    if (holidays[key]) {
+      if (holidays[key]) {
         button.title = holidays[key];
-    } else if (date.getDay() === 0) {
+      } else if (date.getDay() === 0) {
         button.title = '일요일';
-    } else {
+      } else {
         button.title = '토요일';
+      }
     }
-    }
+
     button.tabIndex = key === focusedDate ? 0 : -1;
     button.setAttribute('aria-label', fullDateFormat.format(date) + (hasTasks ? ', 할 일 있음' : ''));
     button.setAttribute('aria-pressed', String(key === selectedDate));
@@ -401,22 +415,35 @@ byId('clear-examples').addEventListener('click', () => {
 });
 
 window.addEventListener('storage', (event) => {
-  if (!savedLocally || (event.key !== storageKey && event.key !== null)) return;
-  data = readData() ?? { tasks: [], notes: {} };
+  if (!savedLocally || (event.key !== activeStorageKey() && event.key !== null)) return;
+  data = readData() ?? { tasks: [], notes: {}, notices: [], messages: [] };
   if (dialog.open && editingTaskId && !data.tasks.some((task) => task.id === editingTaskId)) dialog.close();
   render();
+  renderEcampusFeed();
 });
 
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && today !== dateKey(new Date())) render();
 });
 
-byId('category-filter').addEventListener('change', (event) => {
+const categoryFilterEl = byId('category-filter');
+if (categoryFilterEl) {
+  categoryFilterEl.addEventListener('change', (event) => {
     categoryFilter = event.target.value;
     renderTasks();
-}); // 카테고리가 변경된걸 감지하고 해당 값을 변수에 저장후 할일을 다시 출력
+  });
+}
 
-// [추가] e-캠퍼스 연동 모달 제어, 크롤링 API 요청, 공지/쪽지 피드 렌더링 로직
+const calendarJumpEl = byId('calendar-jump');
+if (calendarJumpEl) {
+  calendarJumpEl.addEventListener('change', (event) => {
+    if (event.target.value) {
+      chooseDay(event.target.value);
+    }
+  });
+}
+
+// e-캠퍼스 연동 모달 제어, 크롤링 API 요청, 공지/쪽지 피드 렌더링 로직
 const syncBtn = byId('sync-ecampus');
 const ecampusDialog = byId('ecampus-dialog');
 const ecampusForm = byId('ecampus-form');
@@ -424,19 +451,16 @@ const ecampusStatus = byId('ecampus-status');
 const ecampusSubmitBtn = byId('submit-ecampus-sync');
 const feedTabs = byId('ecampus-feed-tabs');
 const feedList = byId('ecampus-feed-list');
-let activeFeedTab = 'notices'; // 현재 선택된 e-캠퍼스 소식 탭 ('notices' 또는 'messages')
+let activeFeedTab = 'notices';
 
-// [추가] 저장된 공지/알림 및 쪽지 목록을 오른쪽 'e-캠퍼스 소식' 카드에 출력하는 함수
 function renderEcampusFeed() {
   if (!feedList || !feedTabs) return;
   const notices = Array.isArray(data.notices) ? data.notices : [];
   const messages = Array.isArray(data.messages) ? data.messages : [];
 
-  // 탭 옆에 공지/알림 및 쪽지 총 개수 표시
-  byId('notice-count').textContent = notices.length;
-  byId('message-count').textContent = messages.length;
+  if (byId('notice-count')) byId('notice-count').textContent = notices.length;
+  if (byId('message-count')) byId('message-count').textContent = messages.length;
 
-  // 선택된 탭 버튼 활성화 스타일 반영
   for (const btn of feedTabs.querySelectorAll('button')) {
     btn.setAttribute('aria-pressed', String(btn.dataset.feed === activeFeedTab));
   }
@@ -447,7 +471,6 @@ function renderEcampusFeed() {
     return;
   }
 
-  // 각 공지 또는 쪽지 항목을 리스트 아이템(li)으로 생성하여 삽입
   feedList.replaceChildren(...items.map((item) => {
     const li = document.createElement('li');
     li.style.cssText = 'padding: .55rem .65rem; border: 1px solid var(--line); font-size: .85rem; line-height: 1.4;';
@@ -456,7 +479,6 @@ function renderEcampusFeed() {
     const header = document.createElement('div');
     header.style.cssText = 'display: flex; justify-content: space-between; gap: .5rem; font-weight: 650; margin-bottom: .2rem;';
 
-    // 원본 링크가 있으면 클릭 시 새 탭에서 해당 e-캠퍼스 게시글/쪽지로 바로 이동
     const titleEl = item.url ? document.createElement('a') : document.createElement('span');
     titleEl.textContent = title;
     if (item.url) {
@@ -470,7 +492,6 @@ function renderEcampusFeed() {
     timeEl.textContent = item.time;
     timeEl.style.cssText = 'color: var(--muted); font-weight: 400; font-size: .75rem; white-space: nowrap;';
 
-    // 본문 내용은 최대 2줄까지만 깔끔하게 표시
     const bodyEl = document.createElement('p');
     bodyEl.textContent = item.content;
     bodyEl.style.cssText = 'color: var(--muted); margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;';
@@ -481,7 +502,6 @@ function renderEcampusFeed() {
   }));
 }
 
-// [추가] '공지/알림' 탭과 '쪽지' 탭 전환 클릭 이벤트
 if (feedTabs) {
   feedTabs.addEventListener('click', (event) => {
     const btn = event.target.closest('button[data-feed]');
@@ -491,7 +511,6 @@ if (feedTabs) {
   });
 }
 
-// [추가] 상단 버튼 클릭 시 입력 모달을 열고, 제출 시 백엔드 크롤링 API와 통신
 if (syncBtn && ecampusDialog && ecampusForm) {
   syncBtn.addEventListener('click', () => {
     ecampusForm.reset();
@@ -500,18 +519,15 @@ if (syncBtn && ecampusDialog && ecampusForm) {
     byId('ecampus-id').focus();
   });
 
-  // 모달 닫기 및 취소 버튼 이벤트
-  byId('close-ecampus-dialog').addEventListener('click', () => ecampusDialog.close());
-  byId('cancel-ecampus-dialog').addEventListener('click', () => ecampusDialog.close());
+  if (byId('close-ecampus-dialog')) byId('close-ecampus-dialog').addEventListener('click', () => ecampusDialog.close());
+  if (byId('cancel-ecampus-dialog')) byId('cancel-ecampus-dialog').addEventListener('click', () => ecampusDialog.close());
 
-  // 학번/비밀번호 폼 제출 시 서버(/api/ecampus/sync)로 크롤링 요청
   ecampusForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const studentId = byId('ecampus-id').value.trim();
     const password = byId('ecampus-pw').value;
     if (!studentId || !password) return;
 
-    // 중복 요청 방지를 위해 버튼 비활성화 및 안내 문구 표시
     ecampusSubmitBtn.disabled = true;
     ecampusSubmitBtn.textContent = '불러오는 중...';
     ecampusStatus.textContent = 'e-캠퍼스에서 과제, 공지, 쪽지를 모두 가져오는 중입니다...';
@@ -523,14 +539,12 @@ if (syncBtn && ecampusDialog && ecampusForm) {
         body: JSON.stringify({ studentId, password })
       });
 
-      // 로그인 실패 등 서버 에러 응답 시 모달 내부에 오류 메시지 표시
       if (!response.ok) {
         ecampusStatus.textContent = await response.text();
         return;
       }
 
       const result = await response.json();
-      // 받아온 과제(중복 제외), 공지/알림, 쪽지 데이터를 localStorage에 저장
       changeData((planner) => {
         for (const item of result.tasks) {
           const isDuplicate = planner.tasks.some(
@@ -551,7 +565,6 @@ if (syncBtn && ecampusDialog && ecampusForm) {
         planner.messages = result.messages || [];
       });
 
-      // 달력·할 일 목록과 e-캠퍼스 소식 카드를 모두 최신 데이터로 갱신
       render();
       renderEcampusFeed();
       ecampusDialog.close();
@@ -564,30 +577,106 @@ if (syncBtn && ecampusDialog && ecampusForm) {
     }
   });
 }
-byId('calendar-jump').addEventListener('change', (event) => {
-    if (event.target.value) {
-        chooseDay(event.target.value);
-    }
-});
 
-render();
-renderEcampusFeed(); // [추가] 페이지 초기 로드 시 저장된 e-캠퍼스 공지/쪽지 피드 출력
 // 다크모드 전환 및 설정 저장
-const themeToggle = document.getElementById('theme-toggle');
+const themeToggle = byId('theme-toggle');
 
 function applyTheme(theme) {
-    document.documentElement.dataset.theme = theme;
-
-    themeToggle.textContent =
-        theme === 'dark' ? '라이트 모드' : '다크 모드';
-
-    localStorage.setItem('planner-theme', theme);
+  document.documentElement.dataset.theme = theme;
+  if (themeToggle) {
+    themeToggle.textContent = theme === 'dark' ? '라이트 모드' : '다크 모드';
+  }
+  localStorage.setItem('planner-theme', theme);
 }
 
-themeToggle.addEventListener('click', () => {
+if (themeToggle) {
+  themeToggle.addEventListener('click', () => {
     const currentTheme = document.documentElement.dataset.theme;
-
     applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
-});
+  });
+}
 
 applyTheme(localStorage.getItem('planner-theme') || 'light');
+
+// 계정 로그인 / 로그아웃 연동
+window.plannerAuth = {
+  async onLogin(user, initialData = null) {
+    currentUser = user;
+    today = dateKey(new Date());
+    selectedDate = today;
+    calendarMonth = monthStart(today);
+    filter = 'all';
+    categoryFilter = 'all';
+    if (categoryFilterEl) categoryFilterEl.value = 'all';
+
+    if (initialData) {
+      data = {
+        tasks: Array.isArray(initialData.tasks) ? initialData.tasks : [],
+        notes: initialData.notes && typeof initialData.notes === 'object' ? initialData.notes : {},
+        notices: Array.isArray(initialData.notices) ? initialData.notices : [],
+        messages: Array.isArray(initialData.messages) ? initialData.messages : [],
+      };
+      saveData();
+      render();
+      renderEcampusFeed();
+      return;
+    }
+
+    try {
+      const res = await fetch(`/planner/${encodeURIComponent(user.username)}`);
+      if (res.ok) {
+        const loaded = await res.json();
+        const cached = readData();
+        data = {
+          tasks: Array.isArray(loaded.tasks) ? loaded.tasks : [],
+          notes: loaded.notes && typeof loaded.notes === 'object' ? loaded.notes : {},
+          notices: Array.isArray(loaded.notices) ? loaded.notices : (cached?.notices ?? []),
+          messages: Array.isArray(loaded.messages) ? loaded.messages : (cached?.messages ?? []),
+        };
+        saveData();
+        render();
+        renderEcampusFeed();
+        return;
+      }
+    } catch {
+    }
+    data = readData() ?? { tasks: [], notes: {}, notices: [], messages: [] };
+    render();
+    renderEcampusFeed();
+  },
+
+  async onBeforeLogout() {
+    if (!currentUser) return;
+    saveData();
+    try {
+      await fetch(`/planner/${encodeURIComponent(currentUser.username)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tasks: data.tasks,
+          notes: data.notes,
+          notices: data.notices || [],
+          messages: data.messages || [],
+        }),
+      });
+    } catch {
+    }
+  },
+
+  onLogout() {
+    currentUser = null;
+    today = dateKey(new Date());
+    selectedDate = today;
+    calendarMonth = monthStart(today);
+    filter = 'all';
+    categoryFilter = 'all';
+    if (categoryFilterEl) categoryFilterEl.value = 'all';
+    data = { tasks: [], notes: {}, notices: [], messages: [] };
+    if (dialog.open) dialog.close();
+    render();
+    renderEcampusFeed();
+  },
+};
+
+render();
+renderEcampusFeed();
