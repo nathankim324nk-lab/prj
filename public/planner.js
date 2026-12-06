@@ -218,6 +218,10 @@ function taskRow(task) {
   return row;
 }
 
+function isEcampusTask(task) {
+  return task.source === 'ecampus' || /^\[이캠\]/.test(task.title);
+}
+
 function renderCalendar() {
   const jumpEl = byId('calendar-jump');
   if (jumpEl) jumpEl.value = selectedDate;
@@ -233,7 +237,11 @@ function renderCalendar() {
   nextMonth.setDate(0);
   const firstWeekday = calendarMonth.getDay();
   const cells = Math.ceil((firstWeekday + nextMonth.getDate()) / 7) * 7;
-  const datesWithTasks = new Set(data.tasks.map((task) => task.date));
+  const tasksByDate = new Map();
+  for (const task of data.tasks) {
+    if (!tasksByDate.has(task.date)) tasksByDate.set(task.date, []);
+    tasksByDate.get(task.date).push(task);
+  }
   const days = [];
 
   for (let index = 0; index < cells; index++) {
@@ -245,15 +253,28 @@ function renderCalendar() {
 
     const key = dateKey(date);
     loadHolidays(date.getFullYear());
-    const hasTasks = datesWithTasks.has(key);
+    const dayTasks = tasksByDate.get(key) || [];
+    const ecampusTasks = dayTasks.filter(isEcampusTask);
+    const hasTasks = dayTasks.length > 0;
     const button = document.createElement('button');
     button.type = 'button';
     button.id = `day-${key}`;
     button.dataset.date = key;
     button.className = 'calendar-day';
     button.classList.toggle('is-outside', date.getMonth() !== calendarMonth.getMonth());
-    button.classList.toggle('has-tasks', hasTasks);
-    button.textContent = date.getDate();
+    button.classList.toggle('has-tasks', dayTasks.some(task => !isEcampusTask(task)));
+    const number = document.createElement('span');
+    number.className = 'calendar-date-number';
+    number.textContent = date.getDate();
+    button.append(number);
+    for (const task of ecampusTasks) {
+      const bar = document.createElement('span');
+      bar.className = 'ecampus-calendar-bar';
+      bar.classList.toggle('is-done', Boolean(task.done));
+      bar.textContent = task.title.replace(/^\[이캠\]\s*/, '');
+      bar.title = bar.textContent;
+      button.append(bar);
+    }
 
     // 공휴일 및 주말 표시
     if (holidays[key] || date.getDay() === 0 || date.getDay() === 6) {
@@ -269,7 +290,7 @@ function renderCalendar() {
     }
 
     button.tabIndex = key === focusedDate ? 0 : -1;
-    button.setAttribute('aria-label', fullDateFormat.format(date) + (hasTasks ? ', 할 일 있음' : ''));
+    button.setAttribute('aria-label', fullDateFormat.format(date) + (hasTasks ? ', 할 일 있음' : '') + (ecampusTasks.length ? ', ' + ecampusTasks.map(task => task.title).join(', ') : ''));
     button.setAttribute('aria-pressed', String(key === selectedDate));
     if (key === today) button.setAttribute('aria-current', 'date');
     days.push(button);
@@ -620,7 +641,8 @@ if (syncBtn && ecampusDialog && ecampusForm) {
               time: item.time,
               category: item.category,
               done: false,
-              deadline: true
+              deadline: true,
+              source: 'ecampus'
             });
           }
         }

@@ -374,3 +374,114 @@ body:has(dialog[open]) { overflow: hidden; }
 [data-theme="dark"] .weekday-labels span:last-child {
     color: #ff6b6b;
 }
+
+.planner-layout {
+  grid-template-columns: minmax(0, 2.25fr) minmax(0, 1.26fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+}
+.planner-layout > .calendar-card { grid-column: 1; grid-row: 1 / 3; }
+.planner-layout > .side-column { grid-column: 2; grid-row: 1 / 3; min-width: 0; }
+.calendar-days { gap: .25rem; }
+.calendar-day {
+  width: 100%;
+  min-height: 4.75rem;
+  padding: .5rem .2rem 1rem;
+  align-content: start;
+  justify-items: center;
+  border-color: var(--line);
+  font-size: 1rem;
+  min-width: 0;
+}
+.calendar-day.has-tasks::after { bottom: .5rem; }
+.side-column .tasks-card { padding-inline: 1rem; }
+.side-column .tasks-header { flex-wrap: wrap; }
+.side-column .task-filters { flex-wrap: wrap; }
+@media (max-width: 80rem) {
+  .planner-layout { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-template-rows: auto; }
+  .planner-layout > .calendar-card,
+  .planner-layout > .side-column,
+  .planner-layout > .deadline-card,
+  .planner-layout > .ecampus-feed-card { grid-column: auto; grid-row: auto; }
+}
+@media (max-width: 48rem) {
+  .planner-layout { grid-template-columns: minmax(0, 1fr); }
+  .calendar-day { min-height: 3.5rem; font-size: .875rem; }
+}
+
+
+.calendar-card { border: none; }
+.calendar-days { gap: 0; align-items: stretch; }
+.calendar-day {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  min-height: 85px;
+  padding: 5px 1px 14px;
+  border: 0;
+  background: transparent;
+}
+.calendar-date-number { display: block; text-align: center; margin-bottom: 4px; }
+.calendar-day[aria-pressed="true"],
+[data-theme="dark"] .calendar-day[aria-pressed="true"] {
+  background: transparent;
+  color: var(--text);
+}
+.calendar-day[aria-pressed="true"] .calendar-date-number {
+  background: var(--selected);
+  color: var(--surface);
+}
+.calendar-day.is-holiday[aria-pressed="true"] .calendar-date-number { color: #ff8585; }
+[data-theme="dark"] .calendar-day.is-holiday[aria-pressed="true"] .calendar-date-number { color: #b71c1c; }
+.calendar-day[aria-current="date"] .calendar-date-number { text-decoration: underline; text-underline-offset: 3px; }
+.calendar-day.has-tasks::after { left: calc(50% - .125rem); bottom: .25rem; background: var(--muted); }
+.ecampus-calendar-bar {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 3px;
+  background: #c43d5b;
+  color: #fff;
+  font-size: .75rem;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 0;
+}
+.ecampus-calendar-bar.is-done { opacity: .55; text-decoration: line-through; }
+@media (max-width: 48rem) {
+  .calendar-day { min-height: 70px; }
+  .ecampus-calendar-bar { font-size: .65rem; }
+}
+
+.calendar-day[aria-pressed="true"] {
+    background: #eee;
+    color: var(--text);
+    border: none;
+}
+
+.calendar-day.is-holiday[aria-pressed="true"] {
+    color: #d32f2f;
+}
+
+[data-theme="dark"] .calendar-day[aria-pressed="true"] {
+    background: #444444;
+    color: var(--text);
+}
+
+[data-theme="dark"] .calendar-day.is-holiday[aria-pressed="true"] {
+    color: #ff6b6b;
+}
+
+.calendar-day[aria-pressed="true"] .calendar-date-number {
+    background: transparent;
+    color: inherit;
+    border: none;
+    box-shadow: none;
+}

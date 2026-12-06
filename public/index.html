@@ -62,57 +62,57 @@
     <p class="storage-warning" id="storage-warning" role="status" hidden></p>
 
     <div class="planner-layout">
-      <section class="card tasks-card" aria-labelledby="tasks-title">
-        <div class="tasks-header">
-          <div>
-            <p class="selected-date" id="selected-date" aria-live="polite"></p>
-            <h2 id="tasks-title">할 일</h2>
+      <section class="card calendar-card" aria-labelledby="calendar-title">
+        <div class="calendar-header">
+          <h2 id="calendar-title" aria-live="polite"></h2>
+          <div class="month-controls">
+            <input type="date" id="calendar-jump" aria-label="날짜로 이동">
+            <button type="button" class="icon-button" id="previous-month" aria-label="이전 달" title="이전 달"><span class="icon icon-chevron previous" aria-hidden="true"></span></button>
+            <button type="button" class="icon-button" id="next-month" aria-label="다음 달" title="다음 달"><span class="icon icon-chevron" aria-hidden="true"></span></button>
           </div>
-          <button type="button" class="button button-primary" id="add-task">
-            <span class="icon icon-plus" aria-hidden="true"></span> 할 일 추가
-          </button>
         </div>
-
-        <div class="task-filters" id="task-filters" role="group" aria-label="완료 상태">
-          <button type="button" data-filter="all" aria-pressed="true">전체 <span></span></button>
-          <button type="button" data-filter="open" aria-pressed="false">미완료 <span></span></button>
-          <button type="button" data-filter="done" aria-pressed="false">완료 <span></span></button>
+        <div class="weekday-labels" aria-hidden="true">
+          <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
         </div>
-
-        <div class="category-filter">
-          <label for="category-filter">카테고리</label>
-          <select id="category-filter">
-          <option value="all">전체</option>
-          <option value="personal">개인</option>
-          <option value="work">업무</option>
-          <option value="life">생활</option>
-        </select>
-        </div> 
-
-        <ul class="task-list" id="task-list" aria-label="선택한 날짜의 할 일"></ul>
-        <div class="empty-state" id="empty-state" hidden>
-          <span class="empty-icon" aria-hidden="true"><span class="icon icon-note"></span></span>
-          <p id="empty-message"></p>
-        </div>
-        <div class="task-footer" id="task-footer" hidden>
-          <button type="button" class="text-button" id="clear-examples">예시 할 일 지우기</button>
-        </div>
+        <div class="calendar-days" id="calendar-days" role="group" aria-label="날짜 선택"></div>
       </section>
 
       <div class="side-column">
-        <section class="card calendar-card" aria-labelledby="calendar-title">
-          <div class="calendar-header">
-            <h2 id="calendar-title" aria-live="polite"></h2>
-            <div class="month-controls">
-              <input type="date" id="calendar-jump" aria-label="날짜로 이동">
-              <button type="button" class="icon-button" id="previous-month" aria-label="이전 달" title="이전 달"><span class="icon icon-chevron previous" aria-hidden="true"></span></button>
-              <button type="button" class="icon-button" id="next-month" aria-label="다음 달" title="다음 달"><span class="icon icon-chevron" aria-hidden="true"></span></button>
+        <section class="card tasks-card" aria-labelledby="tasks-title">
+          <div class="tasks-header">
+            <div>
+              <p class="selected-date" id="selected-date" aria-live="polite"></p>
+              <h2 id="tasks-title">할 일</h2>
             </div>
+            <button type="button" class="button button-primary" id="add-task">
+              <span class="icon icon-plus" aria-hidden="true"></span> 할 일 추가
+            </button>
           </div>
-          <div class="weekday-labels" aria-hidden="true">
-            <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+  
+          <div class="task-filters" id="task-filters" role="group" aria-label="완료 상태">
+            <button type="button" data-filter="all" aria-pressed="true">전체 <span></span></button>
+            <button type="button" data-filter="open" aria-pressed="false">미완료 <span></span></button>
+            <button type="button" data-filter="done" aria-pressed="false">완료 <span></span></button>
           </div>
-          <div class="calendar-days" id="calendar-days" role="group" aria-label="날짜 선택"></div>
+  
+          <div class="category-filter">
+            <label for="category-filter">카테고리</label>
+            <select id="category-filter">
+            <option value="all">전체</option>
+            <option value="personal">개인</option>
+            <option value="work">업무</option>
+            <option value="life">생활</option>
+          </select>
+          </div> 
+  
+          <ul class="task-list" id="task-list" aria-label="선택한 날짜의 할 일"></ul>
+          <div class="empty-state" id="empty-state" hidden>
+            <span class="empty-icon" aria-hidden="true"><span class="icon icon-note"></span></span>
+            <p id="empty-message"></p>
+          </div>
+          <div class="task-footer" id="task-footer" hidden>
+            <button type="button" class="text-button" id="clear-examples">예시 할 일 지우기</button>
+          </div>
         </section>
 
         <section class="card note-card" aria-labelledby="note-title">
@@ -122,7 +122,7 @@
           </div>
           <textarea id="daily-note" rows="3" maxlength="2000" placeholder="기억해 둘 내용을 적어 보세요."></textarea>
                   </section>
-        </div>
+      </div>
 
         <!-- 마감 일정 카드 추가 -->
         <section class="card deadline-card" aria-labelledby="deadline-title">
