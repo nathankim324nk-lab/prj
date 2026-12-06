@@ -235,11 +235,62 @@ function renderNoteStatus() {
   byId('note-status').textContent = dailyNote.value ? (savedLocally ? '저장됨' : '저장 실패') : '';
 }
 
+// 마감 일정: 날짜순 정렬, D-Day 계산, 3일 이내 강조
+function renderDeadlines() {
+  const list = byId('deadline-list');
+  const deadlines = data.tasks
+    .filter(task => task.deadline === true && !task.done)
+    .sort((a, b) => a.date.localeCompare(b.date)
+      || (a.time || '24:00').localeCompare(b.time || '24:00'));
+
+  list.replaceChildren();
+  if (deadlines.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'deadline-empty';
+    empty.textContent = '등록된 마감 일정이 없습니다.';
+    list.appendChild(empty);
+    return;
+  }
+
+  for (const task of deadlines) {
+    // 날짜 문자열은 UTC 기준으로 계산하여 시간대 및 서머타임 영향을 피함
+    const diff = Math.round((Date.parse(task.date) - Date.parse(today)) / 86400000);
+    const li = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'deadline-row';
+
+    const title = document.createElement('span');
+    title.className = 'deadline-name';
+    title.textContent = task.title;
+
+    const date = document.createElement('span');
+    date.className = 'deadline-date';
+    date.textContent = task.date;
+
+    const dday = document.createElement('span');
+    dday.className = 'deadline-dday';
+    dday.textContent = diff === 0 ? 'D-Day' : diff > 0 ? `D-${diff}` : `D+${Math.abs(diff)}`;
+    if (diff <= 3) dday.classList.add('deadline-urgent');
+
+    button.append(title, date, dday);
+    button.addEventListener('click', () => {
+      filter = 'all';
+      categoryFilter = 'all';
+      byId('category-filter').value = 'all';
+      chooseDay(task.date, true);
+    });
+    li.appendChild(button);
+    list.appendChild(li);
+  }
+}
+
 function render() {
   today = dateKey(new Date());
   renderProgress();
   renderTasks();
   renderCalendar();
+  renderDeadlines();
   const note = data.notes[selectedDate] ?? '';
   if (dailyNote.value !== note) dailyNote.value = note;
   renderNoteStatus();
@@ -270,6 +321,7 @@ function openEditor(task) {
   byId('task-date').value = task?.date ?? selectedDate;
   byId('task-time').value = task?.time ?? '';
   byId('task-category').value = task?.category ?? 'personal';
+  byId('task-deadline').checked = task?.deadline === true;
   dialog.showModal();
   titleInput.focus();
 }
@@ -326,7 +378,13 @@ form.addEventListener('submit', (event) => {
     return;
   }
 
-  const details = { title, date: fields.get('date'), time: fields.get('time'), category: fields.get('category') };
+  const details = {
+    title,
+    date: fields.get('date'),
+    time: fields.get('time'),
+    category: fields.get('category'),
+    deadline: byId('task-deadline').checked,
+  };
   changeData((planner) => {
     if (!editingTaskId) {
       planner.tasks.push({ id: crypto.randomUUID(), ...details, done: false });
@@ -369,6 +427,11 @@ window.addEventListener('storage', (event) => {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && today !== dateKey(new Date())) render();
 });
+
+// 페이지를 계속 열어 두어도 날짜가 바뀌면 D-Day 갱신
+setInterval(() => {
+  if (!document.hidden && today !== dateKey(new Date())) render();
+}, 60000);
 
 byId('category-filter').addEventListener('change', (event) => {
     categoryFilter = event.target.value;
@@ -502,7 +565,8 @@ if (syncBtn && ecampusDialog && ecampusForm) {
               date: item.date,
               time: item.time,
               category: item.category,
-              done: false
+              done: false,
+              deadline: true
             });
           }
         }

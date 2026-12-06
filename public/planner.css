@@ -266,3 +266,85 @@ body:has(dialog[open]) { overflow: hidden; }
 [data-theme="dark"] .calendar-day.is-outside {
     color: #888888;
 }
+
+/* 마감 일정 및 반응형 3열 배치 */
+.page-width {
+  width: min(100% - 4rem, 100rem);
+}
+.planner-layout {
+  grid-template-columns: minmax(0, 1.7fr) minmax(19rem, 1fr) minmax(15rem, .85fr);
+}
+/* 기존 e-캠퍼스 소식은 마감 카드 아래쪽에 유지 */
+.ecampus-feed-card { grid-column: 3; }
+/* 오른쪽 카드 두 개를 한 열에 배치하여 불필요한 세로 공백 제거 */
+.planner-layout > .tasks-card { grid-column: 1; grid-row: 1 / 3; }
+.planner-layout > .side-column { grid-column: 2; grid-row: 1 / 3; }
+.planner-layout > .deadline-card { grid-column: 3; grid-row: 1; }
+.planner-layout > .ecampus-feed-card { grid-column: 3; grid-row: 2; }
+.planner-layout { grid-template-rows: auto 1fr; }
+.deadline-card { padding: 1.25rem; }
+#deadline-list {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+  max-height: 350px;
+  overflow-y: auto;
+}
+.deadline-empty { color: var(--muted); font-size: .875rem; }
+.deadline-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .3rem .6rem;
+  width: 100%;
+  padding: .75rem .15rem;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+.deadline-row:hover { background: #eeeeee; }
+.deadline-name { grid-column: 1; grid-row: 1; overflow-wrap: anywhere; font-weight: 625; }
+.deadline-date { grid-column: 1; grid-row: 2; color: var(--muted); font-size: .75rem; }
+.deadline-dday { grid-column: 2; grid-row: 1 / 3; align-self: center; font-weight: 700; white-space: nowrap; }
+.deadline-urgent { color: #b91c1c; }
+[data-theme="dark"] .deadline-urgent { color: #ff7777; }
+[data-theme="dark"] .deadline-row:hover { background: #333333; }
+#task-form .deadline-option {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-top: 1rem;
+  cursor: pointer;
+}
+#task-form #task-deadline {
+  width: 1.125rem;
+  min-height: 0;
+  height: 1.125rem;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--selected);
+}
+/* 기존 다크모드에서 밝은 배경과 글자가 겹치는 부분 보완 */
+[data-theme="dark"] .button-primary,
+[data-theme="dark"] .calendar-day[aria-pressed="true"] { color: #181818; background: var(--selected); }
+[data-theme="dark"] .calendar-day[aria-pressed="true"]::after { background: #222222; }
+[data-theme="dark"] .task-filters button[aria-pressed="true"] { background: #444444; }
+[data-theme="dark"] #calendar-jump,
+[data-theme="dark"] .category-filter select,
+[data-theme="dark"] .note-card textarea { background: var(--surface); color: var(--text); border-color: var(--line); }
+[data-theme="dark"] .ecampus-feed-card a { color: #a9c9ff; }
+@media (max-width: 70rem) {
+  .page-width { width: min(100% - 2.5rem, 72rem); }
+  .planner-layout { grid-template-columns: minmax(0, 1.5fr) minmax(17rem, 1fr); grid-template-rows: auto; }
+  .planner-layout > .tasks-card,
+  .planner-layout > .side-column,
+  .planner-layout > .deadline-card,
+  .planner-layout > .ecampus-feed-card { grid-column: auto; grid-row: auto; }
+}
+@media (max-width: 40rem) {
+  .page-width { width: calc(100% - 1.5rem); }
+  .planner-layout { grid-template-columns: minmax(0, 1fr); }
+  .header-inner { flex-wrap: wrap; }
+  .header-inner > div { flex-wrap: wrap; }
+}

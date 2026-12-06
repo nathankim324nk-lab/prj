@@ -121,6 +121,13 @@
             <span class="note-status" id="note-status"></span>
           </div>
           <textarea id="daily-note" rows="3" maxlength="2000" placeholder="기억해 둘 내용을 적어 보세요."></textarea>
+                  </section>
+        </div>
+
+        <!-- 마감 일정 카드 추가 -->
+        <section class="card deadline-card" aria-labelledby="deadline-title">
+          <h2 id="deadline-title">마감 일정</h2>
+          <ul id="deadline-list"></ul>
         </section>
 
         <!-- [추가] e-캠퍼스에서 불러온 공지/알림과 쪽지를 탭으로 전환하며 확인하는 카드 -->
@@ -139,7 +146,6 @@
           </ul>
         </section>
 
-      </div>
     </div>
   </main>
 
@@ -171,7 +177,10 @@
           <option value="life">생활</option>
         </select>
       </div>
-
+      <label class="deadline-option">
+        <input type="checkbox" id="task-deadline" name="deadline">
+        마감 일정으로 등록
+      </label>
       <div class="dialog-actions">
         <button type="button" class="text-button delete-button" id="delete-task" hidden>삭제</button>
         <button type="button" class="button button-outline" id="cancel-dialog">취소</button>
