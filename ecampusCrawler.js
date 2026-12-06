@@ -1,38 +1,41 @@
 const puppeteer = require('puppeteer');
 
 async function fetchEcampusAll(studentId, password) {
-    const browser = await puppeteer.launch({
-        headless: 'new'
-    });
-    const page = await browser.newPage();
-
+    let browser;
+    let stage = 'Chrome 시작';
     try {
+        browser = await puppeteer.launch({ headless: true });
+        const page = await browser.newPage();
+        stage = '로그인 페이지 접속';
         await page.goto('https://ecampus.changwon.ac.kr/login.php', { waitUntil: 'networkidle2' });
 
-        await page.evaluate((id, pw) => {
-            const personBtn = document.querySelector('.btn-person');
-            if (personBtn) personBtn.click();
+        stage = '로그인 폼 제출';
+        await Promise.all([
+            page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+            page.evaluate((id, pw) => {
+                const personBtn = document.querySelector('.btn-person');
+                if (personBtn) personBtn.click();
 
-            const idInput = document.querySelector('#input-username');
-            const pwInput = document.querySelector('#input-password');
-            if (idInput) idInput.value = id;
-            if (pwInput) pwInput.value = pw;
+                const idInput = document.querySelector('#input-username');
+                const pwInput = document.querySelector('#input-password');
+                if (idInput) idInput.value = id;
+                if (pwInput) pwInput.value = pw;
 
-            const loginBtn = document.querySelector('input[name="loginbutton"]');
-            if (loginBtn) {
-                loginBtn.click();
-            } else {
-                const form = document.querySelector('form.form-login');
-                if (form) form.submit();
-            }
-        }, studentId, password);
-
-        await page.waitForNavigation({ waitUntil: 'networkidle2' });
+                const loginBtn = document.querySelector('input[name="loginbutton"]');
+                if (loginBtn) {
+                    loginBtn.click();
+                } else {
+                    const form = document.querySelector('form.form-login');
+                    if (form) form.submit();
+                }
+            }, studentId, password)
+        ]);
 
         if (page.url().includes('login')) {
             throw new Error('e-캠퍼스 로그인에 실패했습니다. 학번과 비밀번호를 확인하세요.');
         }
 
+        stage = '과제 조회';
         // 1. 월간 달력(view=month)에서 예정된 과제/퀴즈 추출
         await page.goto('https://ecampus.changwon.ac.kr/calendar/view.php?view=month', {
             waitUntil: 'networkidle2'
@@ -84,6 +87,7 @@ async function fetchEcampusAll(studentId, password) {
             return results;
         }, todayStr);
 
+        stage = '알림 조회';
         // 2. 전체 알림(공지/자료/과제 등록 알림) 추출
         await page.goto('https://ecampus.changwon.ac.kr/local/ubnotification/', {
             waitUntil: 'networkidle2'
@@ -112,6 +116,7 @@ async function fetchEcampusAll(studentId, password) {
             return results.slice(0, 15);
         });
 
+        stage = '쪽지 조회';
         // 3. 쪽지 목록 추출
         await page.goto('https://ecampus.changwon.ac.kr/local/ubmessage/', {
             waitUntil: 'networkidle2'
@@ -141,8 +146,16 @@ async function fetchEcampusAll(studentId, password) {
         });
 
         return { tasks, notices, messages };
+    } catch (error) {
+        const message = String(error.message);
+        const reason = message.includes('Could not find Chrome') ? 'Chrome 바이너리 누락'
+            : message.includes('No usable sandbox') ? 'Chrome 샌드박스 사용 불가'
+            : error.name === 'TimeoutError' ? '시간 초과'
+            : error.code || error.name;
+        console.error(`[e-캠퍼스] ${stage} 실패 (${reason})`);
+        throw error;
     } finally {
-        await browser.close();
+        await browser?.close();
     }
 }
 
