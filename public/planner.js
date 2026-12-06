@@ -7,6 +7,34 @@ const shortDateFormat = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: '
 const monthFormat = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long' });
 const dayKeys = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
+const holidays = {};
+const loadedYears = new Set();
+
+async function loadHolidays(year) {
+    if (loadedYears.has(year)) return;
+
+    loadedYears.add(year);
+
+    try {
+        const response = await fetch(`/api/holidays/${year}`);
+
+        if (!response.ok) {
+            throw new Error('공휴일 조회 실패');
+        }
+
+        const result = await response.json();
+
+        for (const holiday of result) {
+            holidays[holiday.date] = holiday.localName;
+        }
+
+        renderCalendar();
+    } catch (error) {
+        loadedYears.delete(year);
+        console.error(error);
+    }
+}
+
 const byId = (id) => document.getElementById(id);
 const taskList = byId('task-list');
 const filters = byId('task-filters');
@@ -204,6 +232,7 @@ function renderCalendar() {
     }
 
     const key = dateKey(date);
+    loadHolidays(date.getFullYear());
     const hasTasks = datesWithTasks.has(key);
     const button = document.createElement('button');
     button.type = 'button';
@@ -213,6 +242,18 @@ function renderCalendar() {
     button.classList.toggle('is-outside', date.getMonth() !== calendarMonth.getMonth());
     button.classList.toggle('has-tasks', hasTasks);
     button.textContent = date.getDate();
+    // 공휴일 및 주말 표시
+    if (holidays[key] || date.getDay() === 0 || date.getDay() === 6) {
+    button.classList.add('is-holiday');
+
+    if (holidays[key]) {
+        button.title = holidays[key];
+    } else if (date.getDay() === 0) {
+        button.title = '일요일';
+    } else {
+        button.title = '토요일';
+    }
+    }
     button.tabIndex = key === focusedDate ? 0 : -1;
     button.setAttribute('aria-label', fullDateFormat.format(date) + (hasTasks ? ', 할 일 있음' : ''));
     button.setAttribute('aria-pressed', String(key === selectedDate));
