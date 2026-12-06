@@ -208,3 +208,61 @@ body:has(dialog[open]) { overflow: hidden; }
 .calendar-header {
     flex-wrap: wrap;
 }
+
+/* 다크모드 */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    background: #181818;
+    color: #eeeeee;
+
+    --surface: #222222;
+    --line: #444444;
+    --text: #eeeeee;
+    --muted: #aaaaaa;
+    --selected: #dddddd;
+    --green: #426b50;
+    --green-dark: #8ab99a;
+    --green-light: #303d34;
+}
+
+[data-theme="dark"] .button-outline {
+    color: var(--text);
+    border-color: var(--line);
+}
+
+[data-theme="dark"] input,
+[data-theme="dark"] select,
+[data-theme="dark"] textarea {
+    background: #222222;
+    color: #eeeeee;
+    border-color: #444444;
+}
+
+[data-theme="dark"] .task-filters {
+    background: #303030;
+}
+
+[data-theme="dark"] .calendar-day:hover,
+[data-theme="dark"] .icon-button:hover,
+[data-theme="dark"] .button-outline:hover {
+    background: #444444;
+}
+
+[data-theme="dark"] .hero {
+    background: #222222;
+    border-color: var(--line);
+}
+
+[data-theme="dark"] .hero h1,
+[data-theme="dark"] .hero-date,
+[data-theme="dark"] .progress-heading {
+    color: var(--text);
+}
+
+[data-theme="dark"] .task-row {
+    border-color: var(--line);
+}
+
+[data-theme="dark"] .calendar-day.is-outside {
+    color: #888888;
+}

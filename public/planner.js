@@ -531,3 +531,22 @@ byId('calendar-jump').addEventListener('change', (event) => {
 
 render();
 renderEcampusFeed(); // [추가] 페이지 초기 로드 시 저장된 e-캠퍼스 공지/쪽지 피드 출력
+// 다크모드 전환 및 설정 저장
+const themeToggle = document.getElementById('theme-toggle');
+
+function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+
+    themeToggle.textContent =
+        theme === 'dark' ? '라이트 모드' : '다크 모드';
+
+    localStorage.setItem('planner-theme', theme);
+}
+
+themeToggle.addEventListener('click', () => {
+    const currentTheme = document.documentElement.dataset.theme;
+
+    applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+});
+
+applyTheme(localStorage.getItem('planner-theme') || 'light');
