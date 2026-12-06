@@ -12,6 +12,26 @@ app.use(express.urlencoded({
 }));
 app.use(express.static(path.join(__dirname, 'public')));
 
+// 공휴일 API
+app.get('/api/holidays/:year', async (req, res) => {
+    const year = req.params.year;
+
+    try {
+        const response = await fetch(
+            `https://date.nager.at/api/v3/PublicHolidays/${year}/KR`
+        );
+
+        if (!response.ok) {
+            throw new Error('공휴일 조회 실패');
+        }
+
+        const holidays = await response.json();
+        res.json(holidays);
+    } catch (error) {
+        res.status(500).send('공휴일 조회 실패');
+    }
+});
+
 let userConuter = 0;
 const users = [];
 const sessions = new Map();
