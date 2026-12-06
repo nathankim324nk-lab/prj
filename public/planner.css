@@ -348,3 +348,29 @@ body:has(dialog[open]) { overflow: hidden; }
   .header-inner { flex-wrap: wrap; }
   .header-inner > div { flex-wrap: wrap; }
 }
+.calendar-day.is-holiday {
+    color: #d32f2f;
+    font-weight: bold;
+}
+
+[data-theme="dark"] .calendar-day.is-holiday {
+    color: #ff6b6b;
+}
+
+.calendar-day.is-holiday[aria-pressed="true"] {
+    color: #ff8585;
+}
+
+[data-theme="dark"] .calendar-day.is-holiday[aria-pressed="true"] {
+    color: #b71c1c;
+}
+
+.weekday-labels span:first-child,
+.weekday-labels span:last-child {
+    color: #d32f2f;
+}
+
+[data-theme="dark"] .weekday-labels span:first-child,
+[data-theme="dark"] .weekday-labels span:last-child {
+    color: #ff6b6b;
+}

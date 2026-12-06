@@ -67,6 +67,7 @@ authForm.addEventListener('submit', async (event) => {
         } else {
             authForm.reset();
             showSession(result.user);
+            await window.plannerAuth?.onLogin?.(result.user);
             authStatus.textContent = '로그인되었습니다.';
         }
     } catch {
@@ -81,13 +82,13 @@ authLogout.addEventListener('click', async () => {
     authLogout.disabled = true;
     authStatus.textContent = '';
     try {
-        if (await postAuth('logout', {})) {
-            showSession(null);
-            authStatus.textContent = '로그아웃되었습니다.';
-        }
+        await window.plannerAuth?.onBeforeLogout?.();
+        await postAuth('logout', {});
     } catch {
-        authStatus.textContent = '서버에 연결할 수 없습니다.';
     } finally {
+        showSession(null);
+        window.plannerAuth?.onLogout?.();
+        authStatus.textContent = '로그아웃되었습니다.';
         authLogout.disabled = false;
     }
 });
@@ -96,12 +97,16 @@ async function restoreSession() {
     try {
         const response = await fetch('/auth/me', { cache: 'no-store' });
         if (response.ok) {
-            showSession((await response.json()).user);
+            const user = (await response.json()).user;
+            showSession(user);
+            await window.plannerAuth?.onLogin?.(user);
         } else if (response.status === 401) {
             showSession(null);
+            window.plannerAuth?.onLogout?.();
         }
     } catch {
         showSession(null);
+        window.plannerAuth?.onLogout?.();
         authStatus.textContent = '로그인 상태를 확인할 수 없습니다.';
     }
 }
