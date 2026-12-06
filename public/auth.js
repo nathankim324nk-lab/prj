@@ -29,7 +29,10 @@ function showSession(user) {
     authTitle.textContent = user ? '계정' : '로그인';
     authForm.hidden = Boolean(user);
     authSession.hidden = !user;
-    authUser.textContent = user ? user.nickname : '';
+    // [추가] e-캠퍼스 연동 계정인 경우 닉네임 옆에 연동 상태 표시
+    authUser.textContent = user
+        ? `${user.nickname}${user.isEcampus ? ' (e-캠퍼스 연동됨)' : ''}`
+        : '';
     authPanel.hidden = false;
 }
 
@@ -57,13 +60,19 @@ authForm.addEventListener('submit', async (event) => {
     const data = Object.fromEntries(new FormData(authForm));
     authSubmit.disabled = true;
     authSwitch.disabled = true;
-    authStatus.textContent = '';
+    // [추가] 회원가입 및 로그인 시 크롤링 진행 상태 안내 문구 표시
+    authStatus.textContent = registering
+        ? '회원가입 및 e-캠퍼스 연동 확인 중입니다...'
+        : '로그인 및 데이터 불러오는 중입니다...';
     try {
         const result = await postAuth(registering ? 'register' : 'login', data);
         if (!result) return;
         if (registering) {
             showSession(null);
-            authStatus.textContent = '회원가입이 완료되었습니다. 로그인해 주세요.';
+            // [추가] e-캠퍼스 인증 성공 여부에 따른 가입 완료 메시지 분기
+            authStatus.textContent = result.isEcampus
+                ? 'e-캠퍼스 계정 인증 및 과제 크롤링 완료! 로그인해 주세요.'
+                : '회원가입이 완료되었습니다. 로그인해 주세요.';
         } else {
             authForm.reset();
             showSession(result.user);
@@ -77,6 +86,7 @@ authForm.addEventListener('submit', async (event) => {
         authSwitch.disabled = false;
     }
 });
+
 
 authLogout.addEventListener('click', async () => {
     authLogout.disabled = true;

@@ -36,7 +36,29 @@ let userConuter = 0;
 const users = [];
 const sessions = new Map();
 const cookieName = 'planner_session';
-const cookieOptions = { httpOnly: true, sameSite: 'lax', path: '/auth' };
+// [추가] 모든 경로(/)에서 세션 쿠키를 읽도록 path 수정
+const cookieOptions = { httpOnly: true, sameSite: 'lax', path: '/' };
+
+// [추가] 크롤링한 과제(마감 일정 포함), 공지, 쪽지를 사용자 데이터에 병합하는 함수
+function mergeEcampusData(user, crawled) {
+    for (const item of crawled.tasks) {
+        const exists = user.tasks.some((t) => t.title === item.title && t.date === item.date);
+        if (!exists) {
+            user.tasks.push({
+                id: randomUUID(),
+                title: item.title,
+                date: item.date,
+                time: item.time,
+                category: item.category,
+                done: false,
+                deadline: true,
+                source: 'ecampus'
+            });
+        }
+    }
+    user.notices = crawled.notices || [];
+    user.messages = crawled.messages || [];
+}
 
 function sessionId(req) {
     return req.headers.cookie?.split(';').map((part) => part.trim())
@@ -45,7 +67,7 @@ function sessionId(req) {
 }
 
 // 회원가입
-app.post('/auth/register', (req, res) => {
+app.post('/auth/register', async (req, res) => {
     const body = req.body;
     if (!body.username)
         return res.status(400).send('username을 보내주세요');
@@ -58,24 +80,46 @@ app.post('/auth/register', (req, res) => {
     if (exists)
         return res.status(400).send('이미 존재하는 아이디입니다');
 
+    // [추가] 회원가입 시 입력한 아이디·비밀번호로 e-캠퍼스 로그인 및 초기 크롤링 시도
+    let isEcampus = false;
+    let crawled = null;
+    try {
+        crawled = await fetchEcampusAll(body.username, body.password);
+        isEcampus = true;
+    } catch {
+        isEcampus = false;
+    }
+
     const data = {
         id: userConuter++,
         username: body.username,
         password: body.password,
         nickname: body.nickname,
+        // [추가] e-캠퍼스 연동 계정 여부 및 공지/쪽지 필드 초기화
+        isEcampus,
         tasks: [],
-        notes: {}
+        notes: {},
+        notices: [],
+        messages: []
     };
+
+    // [추가] e-캠퍼스 인증 성공 시 크롤링한 데이터 자동 저장
+    if (isEcampus && crawled) {
+        mergeEcampusData(data, crawled);
+    }
+
     users.push(data);
     res.send({
         id: data.id,
         username: data.username,
-        nickname: data.nickname
+        nickname: data.nickname,
+        // [추가] 클라이언트에 e-캠퍼스 연동 여부 반환
+        isEcampus: data.isEcampus
     });
 });
 
 // 로그인
-app.post('/auth/login', (req, res) => {
+app.post('/auth/login', async (req, res) => {
     const body = req.body;
     if (!body.username)
         return res.status(400).send('username을 보내주세요');
@@ -88,6 +132,14 @@ app.post('/auth/login', (req, res) => {
     if (!user)
         return res.status(401).send('아이디 또는 비밀번호가 일치하지 않습니다');
 
+    // [추가] e-캠퍼스 계정 로그인 시 최신 데이터 자동 동기화
+    if (user.isEcampus) {
+        try {
+            const crawled = await fetchEcampusAll(user.username, user.password);
+            mergeEcampusData(user, crawled);
+        } catch {}
+    }
+
     sessions.delete(sessionId(req));
     const id = randomUUID();
     sessions.set(id, user.id);
@@ -97,7 +149,9 @@ app.post('/auth/login', (req, res) => {
         user: {
             id: user.id,
             username: user.username,
-            nickname: user.nickname
+            nickname: user.nickname,
+            // [추가] 로그인 응답에 e-캠퍼스 계정 여부 포함
+            isEcampus: user.isEcampus
         }
     });
 });
@@ -108,7 +162,15 @@ app.get('/auth/me', (req, res) => {
     if (!user)
         return res.status(401).send('로그인이 필요합니다');
 
-    res.send({ user: { id: user.id, username: user.username, nickname: user.nickname } });
+    res.send({
+        user: {
+            id: user.id,
+            username: user.username,
+            nickname: user.nickname,
+            // [추가] 세션 복원 시 e-캠퍼스 계정 여부 포함
+            isEcampus: user.isEcampus
+        }
+    });
 });
 
 app.post('/auth/logout', (req, res) => {
@@ -116,25 +178,24 @@ app.post('/auth/logout', (req, res) => {
     res.clearCookie(cookieName, cookieOptions).send({ message: '로그아웃 성공' });
 });
 
-// [수정] 학번과 비밀번호를 받아 창원대 e-캠퍼스의 과제·공지/알림·쪽지를 한 번에 크롤링해 반환하는 API
+// [추가] 로그인된 세션의 e-캠퍼스 계정 정보로 과제·알림·쪽지를 동기화하는 API
 app.post('/api/ecampus/sync', async (req, res) => {
-    const { studentId, password } = req.body;
-    // 학번이나 비밀번호가 비어있으면 400 에러 반환
-    if (!studentId || !password) {
-        return res.status(400).send('학번과 비밀번호를 모두 입력해 주세요.');
-    }
+    const user = users.find((entry) => entry.id === sessions.get(sessionId(req)));
+    if (!user)
+        return res.status(401).send('로그인이 필요합니다.');
+    if (!user.isEcampus)
+        return res.status(403).send('e-캠퍼스 연동 계정이 아닙니다.');
 
     try {
-        // Puppeteer 크롤러를 실행해 과제(tasks), 공지/알림(notices), 쪽지(messages) 목록 추출
-        const { tasks, notices, messages } = await fetchEcampusAll(studentId, password);
+        const crawled = await fetchEcampusAll(user.username, user.password);
+        mergeEcampusData(user, crawled);
         res.send({
-            message: `과제 ${tasks.length}개, 알림 ${notices.length}개, 쪽지 ${messages.length}개를 가져왔습니다.`,
-            tasks,
-            notices,
-            messages
+            message: `과제 ${crawled.tasks.length}개, 알림 ${crawled.notices.length}개, 쪽지 ${crawled.messages.length}개를 가져왔습니다.`,
+            tasks: user.tasks,
+            notices: user.notices,
+            messages: user.messages
         });
     } catch (error) {
-        // 로그인 실패 또는 크롤링 오류 발생 시 에러 메시지 반환
         res.status(500).send(error.message || 'e-캠퍼스 연동 중 오류가 발생했습니다.');
     }
 });
@@ -147,7 +208,10 @@ app.get('/planner/:username', (req, res) => {
 
     res.send({
         tasks: user.tasks,
-        notes: user.notes
+        notes: user.notes,
+        // [추가] 계정별 공지·쪽지 데이터 함께 반환
+        notices: user.notices || [],
+        messages: user.messages || []
     });
 });
 
@@ -161,10 +225,17 @@ app.put('/planner/:username', (req, res) => {
         user.tasks = req.body.tasks;
     if (req.body.notes && typeof req.body.notes === 'object')
         user.notes = req.body.notes;
+    // [추가] 계정별 공지·쪽지 데이터 함께 저장
+    if (Array.isArray(req.body.notices))
+        user.notices = req.body.notices;
+    if (Array.isArray(req.body.messages))
+        user.messages = req.body.messages;
 
     res.send({
         tasks: user.tasks,
-        notes: user.notes
+        notes: user.notes,
+        notices: user.notices,
+        messages: user.messages
     });
 });
 
@@ -225,10 +296,10 @@ function startServer(defaultPort = 4173) {
     const host = '127.0.0.1';
     const port = Number(process.env.PORT ?? defaultPort);
     const server = app.listen(port, host, () => {
-        console.log(`?? ??? ? http://${host}:${server.address().port}`);
+        console.log(`Server running at http://${host}:${server.address().port}`);
     });
     server.on('error', (error) => {
-        console.error(`?? ???? ??? ? ????. ${error.message}`);
+        console.error(`서버 시작 실패: ${error.message}`);
         process.exitCode = 1;
     });
     return server;

@@ -52,12 +52,8 @@ let categoryFilter = 'all'; // 카테고리 저장 변수 (초기값은 all/전�
 let editingTaskId = null;
 let savedLocally = true;
 let currentUser = null;
-let data = readData();
-
-if (!data) {
-  data = { tasks: exampleTasks(), notes: {}, notices: [], messages: [] };
-  saveData();
-}
+// [추가] 비로그인 상태일 때 예시 할 일이 자동 저장되지 않도록 빈 데이터로 초기화
+let data = readData() ?? { tasks: [], notes: {}, notices: [], messages: [] };
 
 function dateKey(date) {
   const year = String(date.getFullYear()).padStart(4, '0');
@@ -131,6 +127,19 @@ function saveData() {
     savedLocally = false;
     warning.textContent = '브라우저에 저장할 수 없습니다. 변경한 내용은 이 탭을 닫으면 사라집니다.';
     warning.hidden = false;
+  }
+// [추가] 로그인 상태일 때 변경된 할 일·메모·공지·쪽지를 서버 계정 데이터에 즉시 저장
+  if (currentUser) {
+    fetch(`/planner/${encodeURIComponent(currentUser.username)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tasks: data.tasks,
+        notes: data.notes,
+        notices: data.notices || [],
+        messages: data.messages || [],
+      }),
+    }).catch(() => {});
   }
 }
 
@@ -528,10 +537,6 @@ if (calendarJumpEl) {
 
 // e-캠퍼스 연동 모달 제어, 크롤링 API 요청, 공지/쪽지 피드 렌더링 로직
 const syncBtn = byId('sync-ecampus');
-const ecampusDialog = byId('ecampus-dialog');
-const ecampusForm = byId('ecampus-form');
-const ecampusStatus = byId('ecampus-status');
-const ecampusSubmitBtn = byId('submit-ecampus-sync');
 const feedTabs = byId('ecampus-feed-tabs');
 const feedList = byId('ecampus-feed-list');
 let activeFeedTab = 'notices';
@@ -594,71 +599,36 @@ if (feedTabs) {
   });
 }
 
-if (syncBtn && ecampusDialog && ecampusForm) {
-  syncBtn.addEventListener('click', () => {
-    ecampusForm.reset();
-    ecampusStatus.textContent = '';
-    ecampusDialog.showModal();
-    byId('ecampus-id').focus();
-  });
+// [추가] 로그인된 e-캠퍼스 계정으로 모달 입력 없이 즉시 동기화
+if (syncBtn) {
+  syncBtn.addEventListener('click', async () => {
+    if (!currentUser || !currentUser.isEcampus) return;
 
-  if (byId('close-ecampus-dialog')) byId('close-ecampus-dialog').addEventListener('click', () => ecampusDialog.close());
-  if (byId('cancel-ecampus-dialog')) byId('cancel-ecampus-dialog').addEventListener('click', () => ecampusDialog.close());
-
-  ecampusForm.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const studentId = byId('ecampus-id').value.trim();
-    const password = byId('ecampus-pw').value;
-    if (!studentId || !password) return;
-
-    ecampusSubmitBtn.disabled = true;
-    ecampusSubmitBtn.textContent = '불러오는 중...';
-    ecampusStatus.textContent = 'e-캠퍼스에서 과제, 공지, 쪽지를 모두 가져오는 중입니다...';
+    syncBtn.disabled = true;
+    const originalText = syncBtn.textContent;
+    syncBtn.textContent = '불러오는 중...';
 
     try {
-      const response = await fetch('/api/ecampus/sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ studentId, password })
-      });
-
+      const response = await fetch('/api/ecampus/sync', { method: 'POST' });
       if (!response.ok) {
-        ecampusStatus.textContent = await response.text();
+        alert(await response.text());
         return;
       }
 
       const result = await response.json();
-      changeData((planner) => {
-        for (const item of result.tasks) {
-          const isDuplicate = planner.tasks.some(
-            (t) => t.title === item.title && t.date === item.date
-          );
-          if (!isDuplicate) {
-            planner.tasks.push({
-              id: crypto.randomUUID(),
-              title: item.title,
-              date: item.date,
-              time: item.time,
-              category: item.category,
-              done: false,
-              deadline: true,
-              source: 'ecampus'
-            });
-          }
-        }
-        planner.notices = result.notices || [];
-        planner.messages = result.messages || [];
-      });
+      data.tasks = result.tasks || [];
+      data.notices = result.notices || [];
+      data.messages = result.messages || [];
+      saveData();
 
       render();
       renderEcampusFeed();
-      ecampusDialog.close();
       alert(result.message);
     } catch {
-      ecampusStatus.textContent = '서버와 통신할 수 없습니다.';
+      alert('서버와 통신할 수 없습니다.');
     } finally {
-      ecampusSubmitBtn.disabled = false;
-      ecampusSubmitBtn.textContent = '가져오기';
+      syncBtn.disabled = false;
+      syncBtn.textContent = originalText;
     }
   });
 }
@@ -687,6 +657,8 @@ applyTheme(localStorage.getItem('planner-theme') || 'light');
 window.plannerAuth = {
   async onLogin(user, initialData = null) {
     currentUser = user;
+    // [추가] e-캠퍼스 연동 계정일 때만 상단 과제 가져오기 버튼 표시
+    if (syncBtn) syncBtn.hidden = !(user && user.isEcampus);
     today = dateKey(new Date());
     selectedDate = today;
     calendarMonth = monthStart(today);
@@ -750,6 +722,8 @@ window.plannerAuth = {
 
   onLogout() {
     currentUser = null;
+    // [추가] 로그아웃 시 상단 과제 가져오기 버튼 숨김
+    if (syncBtn) syncBtn.hidden = true;
     today = dateKey(new Date());
     selectedDate = today;
     calendarMonth = monthStart(today);

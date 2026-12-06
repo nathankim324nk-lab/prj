@@ -16,8 +16,8 @@
       <span class="wordmark"><span class="brand-icon" aria-hidden="true"><span class="icon icon-calendar"></span></span>하루<span class="wordmark-detail">플래너</span></span>
       <!-- [수정] e-캠퍼스 연동 버튼과 기존 '오늘로 이동' 버튼을 가로로 나란히 배치 -->
       <div style="display: flex; gap: 0.5rem;">
-        <!-- [추가] 클릭 시 학번/비밀번호 입력 모달(#ecampus-dialog)을 여는 버튼 -->
-        <button type="button" class="button button-primary" id="sync-ecampus">
+        <!-- [추가] e-캠퍼스 계정 로그인 시에만 표시되도록 hidden 추가 -->
+        <button type="button" class="button button-primary" id="sync-ecampus" hidden>
           e-캠퍼스 과제 가져오기
         </button>
         <button type="button" class="button button-outline today-button" id="go-today">
@@ -185,34 +185,6 @@
         <button type="button" class="text-button delete-button" id="delete-task" hidden>삭제</button>
         <button type="button" class="button button-outline" id="cancel-dialog">취소</button>
         <button type="submit" class="button button-primary">저장</button>
-      </div>
-    </form>
-  </dialog>
-
-<!-- [추가] 창원대 e-캠퍼스 학번과 비밀번호를 안전하게 입력받기 위한 전용 모달 창 -->
-  <dialog id="ecampus-dialog" aria-labelledby="ecampus-dialog-title">
-    <form id="ecampus-form" style="padding: 1.5rem;">
-      <div class="dialog-header">
-        <h2 id="ecampus-dialog-title">e-캠퍼스 과제 가져오기</h2>
-        <button type="button" class="icon-button" id="close-ecampus-dialog" aria-label="닫기" title="닫기">
-          <span class="icon icon-close" aria-hidden="true"></span>
-        </button>
-      </div>
-
-      <!-- 학번 입력 필드 -->
-      <label for="ecampus-id" style="display: block; margin: 0 0 .4rem; font-size: .875rem; font-weight: 650;">창원대 학번</label>
-      <input id="ecampus-id" name="studentId" type="text" placeholder="학번을 입력하세요" required style="width: 100%; min-height: 2.75rem; padding: .5rem .65rem; border: 1px solid var(--line); margin-bottom: 1rem;">
-
-      <!-- 비밀번호 입력 필드 (마스킹 처리) -->
-      <label for="ecampus-pw" style="display: block; margin: 0 0 .4rem; font-size: .875rem; font-weight: 650;">비밀번호</label>
-      <input id="ecampus-pw" name="password" type="password" placeholder="e-캠퍼스 비밀번호를 입력하세요" required style="width: 100%; min-height: 2.75rem; padding: .5rem .65rem; border: 1px solid var(--line);">
-
-      <!-- 크롤링 진행 상태 및 로그인 실패 에러 안내 문구 영역 -->
-      <p id="ecampus-status" role="status" style="margin-top: .75rem; font-size: .875rem; color: var(--muted);"></p>
-
-      <div class="dialog-actions">
-        <button type="button" class="button button-outline" id="cancel-ecampus-dialog">취소</button>
-        <button type="submit" class="button button-primary" id="submit-ecampus-sync">가져오기</button>
       </div>
     </form>
   </dialog>
