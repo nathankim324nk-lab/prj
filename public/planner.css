@@ -189,3 +189,22 @@ body:has(dialog[open]) { overflow: hidden; }
     color: #333;
     cursor: pointer;
 }
+
+/* 캘린더 날짜 직접 선택 기능 */
+#calendar-jump {
+    width: 120px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    background: white;
+    color: var(--text);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.month-controls {
+    align-items: center;
+}
+
+.calendar-header {
+    flex-wrap: wrap;
+}

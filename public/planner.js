@@ -181,6 +181,7 @@ function taskRow(task) {
 }
 
 function renderCalendar() {
+  byId('calendar-jump').value = selectedDate;
   const calendarTitle = byId('calendar-title');
   const monthLabel = monthFormat.format(calendarMonth);
   if (calendarTitle.textContent !== monthLabel) calendarTitle.textContent = monthLabel;
@@ -522,6 +523,11 @@ if (syncBtn && ecampusDialog && ecampusForm) {
     }
   });
 }
+byId('calendar-jump').addEventListener('change', (event) => {
+    if (event.target.value) {
+        chooseDay(event.target.value);
+    }
+});
 
 render();
 renderEcampusFeed(); // [추가] 페이지 초기 로드 시 저장된 e-캠퍼스 공지/쪽지 피드 출력
