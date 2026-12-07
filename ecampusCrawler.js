@@ -1,38 +1,44 @@
 const puppeteer = require('puppeteer');
 
 async function fetchEcampusAll(studentId, password) {
-    const browser = await puppeteer.launch({
-        headless: 'new'
-    });
-    const page = await browser.newPage();
-
+    let browser;
+    let stage = 'chrome-launch';
     try {
+        browser = await puppeteer.launch({ headless: true });
+        const page = await browser.newPage();
+        stage = 'login-page';
         await page.goto('https://ecampus.changwon.ac.kr/login.php', { waitUntil: 'networkidle2' });
 
+        stage = 'login-form';
+        await page.evaluate(() => document.querySelector('.btn-person')?.click());
+        await page.waitForSelector('#input-username', { visible: true });
+        await page.waitForSelector('#input-password', { visible: true });
         await page.evaluate((id, pw) => {
-            const personBtn = document.querySelector('.btn-person');
-            if (personBtn) personBtn.click();
-
-            const idInput = document.querySelector('#input-username');
-            const pwInput = document.querySelector('#input-password');
-            if (idInput) idInput.value = id;
-            if (pwInput) pwInput.value = pw;
-
-            const loginBtn = document.querySelector('input[name="loginbutton"]');
-            if (loginBtn) {
-                loginBtn.click();
-            } else {
-                const form = document.querySelector('form.form-login');
-                if (form) form.submit();
+            document.querySelector('#input-username').value = id;
+            document.querySelector('#input-password').value = pw;
+            if (!document.querySelector('input[name="loginbutton"]') &&
+                !document.querySelector('form.form-login')) {
+                throw new Error('e-캠퍼스 로그인 제출 요소를 찾을 수 없습니다.');
             }
         }, studentId, password);
 
-        await page.waitForNavigation({ waitUntil: 'networkidle2' });
+        stage = 'login-navigation';
+        // Register navigation before submitting so a fast response is observed.
+        await Promise.all([
+            page.waitForNavigation({ waitUntil: 'networkidle2' }),
+            page.evaluate(() => {
+                const button = document.querySelector('input[name="loginbutton"]');
+                if (button) button.click();
+                else document.querySelector('form.form-login').submit();
+            })
+        ]);
 
+        stage = 'login-verification';
         if (page.url().includes('login')) {
             throw new Error('e-캠퍼스 로그인에 실패했습니다. 학번과 비밀번호를 확인하세요.');
         }
 
+        stage = 'calendar';
         // 1. 월간 달력(view=month)에서 예정된 과제/퀴즈 추출
         await page.goto('https://ecampus.changwon.ac.kr/calendar/view.php?view=month', {
             waitUntil: 'networkidle2'
@@ -84,6 +90,7 @@ async function fetchEcampusAll(studentId, password) {
             return results;
         }, todayStr);
 
+        stage = 'notices';
         // 2. 전체 알림(공지/자료/과제 등록 알림) 추출
         await page.goto('https://ecampus.changwon.ac.kr/local/ubnotification/', {
             waitUntil: 'networkidle2'
@@ -112,6 +119,7 @@ async function fetchEcampusAll(studentId, password) {
             return results.slice(0, 15);
         });
 
+        stage = 'messages';
         // 3. 쪽지 목록 추출
         await page.goto('https://ecampus.changwon.ac.kr/local/ubmessage/', {
             waitUntil: 'networkidle2'
@@ -140,9 +148,19 @@ async function fetchEcampusAll(studentId, password) {
             return results.slice(0, 15);
         });
 
+        console.info(`[ecampus] completed tasks=${tasks.length} notices=${notices.length} messages=${messages.length}`);
         return { tasks, notices, messages };
+    } catch (error) {
+        // Classify errors without logging credentials or page contents.
+        let reason = 'operation-failed';
+        const message = String(error.message);
+        if (message.includes('Could not find Chrome')) reason = 'chrome-not-found';
+        else if (message.includes('Failed to launch') || message.includes('No usable sandbox')) reason = 'chrome-launch-failed';
+        else if (error.name === 'TimeoutError') reason = 'timeout';
+        console.error(`[ecampus] failed stage=${stage} reason=${reason}`);
+        throw error;
     } finally {
-        await browser.close();
+        if (browser) await browser.close();
     }
 }
 
