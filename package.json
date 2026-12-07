@@ -1,0 +1,17 @@
+{
+  "name": "prj",
+  "version": "1.0.0",
+  "description": "하루 개인 플래너",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^4.22.3",
+    "puppeteer": "^26.0.0"
+  }
+}
