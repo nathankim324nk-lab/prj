@@ -10,7 +10,7 @@ app.use(express.json());
 app.use(express.urlencoded({
     extended: false
 }));
-app.use(express.static('public'));
+app.use(express.static(path.join(__dirname, 'public')));
 
 // 공휴일 API
 app.get('/api/holidays/:year', async (req, res) => {
