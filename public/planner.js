@@ -535,31 +535,38 @@ if (calendarJumpEl) {
   });
 }
 
-// e-캠퍼스 연동 모달 제어, 크롤링 API 요청, 공지/쪽지 피드 렌더링 로직
 const syncBtn = byId('sync-ecampus');
 const feedTabs = byId('ecampus-feed-tabs');
 const feedList = byId('ecampus-feed-list');
 let activeFeedTab = 'notices';
 
+// e-캠퍼스 공지/쪽지 피드 출력 기능
 function renderEcampusFeed() {
   if (!feedList || !feedTabs) return;
+
   const notices = Array.isArray(data.notices) ? data.notices : [];
   const messages = Array.isArray(data.messages) ? data.messages : [];
 
   if (byId('notice-count')) byId('notice-count').textContent = notices.length;
   if (byId('message-count')) byId('message-count').textContent = messages.length;
 
-  for (const btn of feedTabs.querySelectorAll('button')) {
+  const tabButtons = feedTabs.querySelectorAll('button');
+  for (let i = 0; i < tabButtons.length; i++) {
+    const btn = tabButtons[i];
     btn.setAttribute('aria-pressed', String(btn.dataset.feed === activeFeedTab));
   }
 
   const items = activeFeedTab === 'notices' ? notices : messages;
+  feedList.innerHTML = '';
+
   if (items.length === 0) {
-    feedList.innerHTML = `<li style="color: var(--muted); font-size: .875rem;">불러온 ${activeFeedTab === 'notices' ? '공지/알림이' : '쪽지가'} 없습니다.</li>`;
+    feedList.innerHTML = '<li style="color: var(--muted); font-size: .875rem;">불러온 '
+      + (activeFeedTab === 'notices' ? '공지/알림이' : '쪽지가') + ' 없습니다.</li>';
     return;
   }
 
-  feedList.replaceChildren(...items.map((item) => {
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
     const li = document.createElement('li');
     li.style.cssText = 'padding: .55rem .65rem; border: 1px solid var(--line); font-size: .85rem; line-height: 1.4;';
 
@@ -584,14 +591,17 @@ function renderEcampusFeed() {
     bodyEl.textContent = item.content;
     bodyEl.style.cssText = 'color: var(--muted); margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;';
 
-    header.append(titleEl, timeEl);
-    li.append(header, bodyEl);
-    return li;
-  }));
+    header.appendChild(titleEl);
+    header.appendChild(timeEl);
+    li.appendChild(header);
+    li.appendChild(bodyEl);
+    feedList.appendChild(li);
+  }
 }
 
+// 공지/쪽지 탭 전환 기능
 if (feedTabs) {
-  feedTabs.addEventListener('click', (event) => {
+  feedTabs.addEventListener('click', function (event) {
     const btn = event.target.closest('button[data-feed]');
     if (!btn) return;
     activeFeedTab = btn.dataset.feed;
@@ -599,9 +609,9 @@ if (feedTabs) {
   });
 }
 
-// [추가] 로그인된 e-캠퍼스 계정으로 모달 입력 없이 즉시 동기화
+// e-캠퍼스 원클릭 동기화 버튼 기능
 if (syncBtn) {
-  syncBtn.addEventListener('click', async () => {
+  syncBtn.addEventListener('click', async function () {
     if (!currentUser || !currentUser.isEcampus) return;
 
     syncBtn.disabled = true;
@@ -609,6 +619,7 @@ if (syncBtn) {
     syncBtn.textContent = '불러오는 중...';
 
     try {
+      // [교재 외: fetch API] jQuery 없는 순수 JS 환경에서 서버와 비동기 통신
       const response = await fetch('/api/ecampus/sync', { method: 'POST' });
       if (!response.ok) {
         alert(await response.text());
@@ -624,7 +635,7 @@ if (syncBtn) {
       render();
       renderEcampusFeed();
       alert(result.message);
-    } catch {
+    } catch (error) {
       alert('서버와 통신할 수 없습니다.');
     } finally {
       syncBtn.disabled = false;

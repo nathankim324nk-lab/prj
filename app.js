@@ -39,10 +39,19 @@ const cookieName = 'planner_session';
 // [추가] 모든 경로(/)에서 세션 쿠키를 읽도록 path 수정
 const cookieOptions = { httpOnly: true, sameSite: 'lax', path: '/' };
 
-// [추가] 크롤링한 과제(마감 일정 포함), 공지, 쪽지를 사용자 데이터에 병합하는 함수
+// 크롤링 데이터 중복 방지 병합 기능
 function mergeEcampusData(user, crawled) {
-    for (const item of crawled.tasks) {
-        const exists = user.tasks.some((t) => t.title === item.title && t.date === item.date);
+    for (let i = 0; i < crawled.tasks.length; i++) {
+        const item = crawled.tasks[i];
+        let exists = false;
+
+        for (let j = 0; j < user.tasks.length; j++) {
+            if (user.tasks[j].title === item.title && user.tasks[j].date === item.date) {
+                exists = true;
+                break;
+            }
+        }
+
         if (!exists) {
             user.tasks.push({
                 id: randomUUID(),
@@ -59,7 +68,6 @@ function mergeEcampusData(user, crawled) {
     user.notices = crawled.notices || [];
     user.messages = crawled.messages || [];
 }
-
 function sessionId(req) {
     return req.headers.cookie?.split(';').map((part) => part.trim())
         .find((part) => part.startsWith(`${cookieName}=`))
@@ -177,14 +185,13 @@ app.post('/auth/logout', (req, res) => {
     sessions.delete(sessionId(req));
     res.clearCookie(cookieName, cookieOptions).send({ message: '로그아웃 성공' });
 });
-
-// [추가] 로그인된 세션의 e-캠퍼스 계정 정보로 과제·알림·쪽지를 동기화하는 API
-app.post('/api/ecampus/sync', async (req, res) => {
-    const user = users.find((entry) => entry.id === sessions.get(sessionId(req)));
-    if (!user)
-        return res.status(401).send('로그인이 필요합니다.');
-    if (!user.isEcampus)
-        return res.status(403).send('e-캠퍼스 연동 계정이 아닙니다.');
+// e-캠퍼스 수동 동기화 기능
+app.post('/api/ecampus/sync', async function (req, res) {
+    const user = users.find(function (entry) {
+        return entry.id === sessions.get(sessionId(req));
+    });
+    if (!user) return res.status(401).send('로그인이 필요합니다.');
+    if (!user.isEcampus) return res.status(403).send('e-캠퍼스 연동 계정이 아닙니다.');
 
     try {
         const crawled = await fetchEcampusAll(user.username, user.password);
