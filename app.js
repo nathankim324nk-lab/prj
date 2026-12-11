@@ -6,7 +6,6 @@ const { fetchEcampusAll } = require('./ecampusCrawler');
 const app = express();
 
 app.use(bodyParser.json());
-app.use(express.static(path.join(__dirname, 'public')));
 
 // 서버 내부 공휴일 데이터
 const holidaysByYear = {
