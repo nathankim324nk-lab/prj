@@ -32,8 +32,8 @@ const holidaysByYear = {
 };
 
 // 공휴일 API
-app.get('/api/holidays/:year', (req, res) => {
-    const year = req.params.year;
+app.get('/api/holidays', function (req, res) {
+    const year = req.query.year;
     const holidays = holidaysByYear[year];
 
     if (!holidays) {

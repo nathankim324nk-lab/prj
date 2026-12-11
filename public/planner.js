@@ -14,7 +14,7 @@ function loadHolidays(year) {
   if (loadedYears[year]) return;
   loadedYears[year] = true;
 
-  $.getJSON('/api/holidays/' + year, function (result) {
+  $.getJSON('/api/holidays?year=' + year, function (result) {
     for (let i = 0; i < result.length; i++) {
       holidays[result[i].date] = result[i].localName;
     }
