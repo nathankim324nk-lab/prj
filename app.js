@@ -1,6 +1,5 @@
 const express = require('express');
 const bodyParser = require('body-parser');
-const path = require('node:path');
 const { fetchEcampusAll } = require('./ecampusCrawler');
 
 const app = express();
