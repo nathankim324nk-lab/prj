@@ -1,4 +1,5 @@
 const express = require('express');
+const bodyParser = require('body-parser');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 // [추가] 창원대 e-캠퍼스에서 과제, 전체 알림(공지), 쪽지를 모두 크롤링해 오는 모듈 불러오기
@@ -6,10 +7,8 @@ const { fetchEcampusAll } = require('./ecampusCrawler');
 
 const app = express();
 
-app.use(express.json());
-app.use(express.urlencoded({
-    extended: false
-}));
+// 9주차 실습2 스타일 반영: body-parser 기반 JSON 본문 처리 (nunjucks 미사용)
+app.use(bodyParser.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
 // 공휴일 API
@@ -26,13 +25,13 @@ app.get('/api/holidays/:year', async (req, res) => {
         }
 
         const holidays = await response.json();
-        res.json(holidays);
+        return res.json(holidays);
     } catch (error) {
-        res.status(500).send('공휴일 조회 실패');
+        return res.status(500).json({ message: '공휴일 조회 실패' });
     }
 });
 
-let userConuter = 0;
+let userCounter = 0;
 const users = [];
 const sessions = new Map();
 const cookieName = 'planner_session';
@@ -68,6 +67,7 @@ function mergeEcampusData(user, crawled) {
     user.notices = crawled.notices || [];
     user.messages = crawled.messages || [];
 }
+
 function sessionId(req) {
     return req.headers.cookie?.split(';').map((part) => part.trim())
         .find((part) => part.startsWith(`${cookieName}=`))
@@ -77,16 +77,18 @@ function sessionId(req) {
 // 회원가입
 app.post('/auth/register', async (req, res) => {
     const body = req.body;
+    console.log(req.body);
+
     if (!body.username)
-        return res.status(400).send('username을 보내주세요');
+        return res.status(400).json({ message: 'username을 보내주세요' });
     else if (!body.password)
-        return res.status(400).send('password를 보내주세요');
+        return res.status(400).json({ message: 'password를 보내주세요' });
     else if (!body.nickname)
-        return res.status(400).send('nickname을 보내주세요');
+        return res.status(400).json({ message: 'nickname을 보내주세요' });
 
     const exists = users.find((user) => user.username == body.username);
     if (exists)
-        return res.status(400).send('이미 존재하는 아이디입니다');
+        return res.status(400).json({ message: '이미 존재하는 아이디입니다' });
 
     // [추가] 회원가입 시 입력한 아이디·비밀번호로 e-캠퍼스 로그인 및 초기 크롤링 시도
     let isEcampus = false;
@@ -99,7 +101,7 @@ app.post('/auth/register', async (req, res) => {
     }
 
     const data = {
-        id: userConuter++,
+        id: userCounter++,
         username: body.username,
         password: body.password,
         nickname: body.nickname,
@@ -117,7 +119,7 @@ app.post('/auth/register', async (req, res) => {
     }
 
     users.push(data);
-    res.send({
+    return res.status(201).json({
         id: data.id,
         username: data.username,
         nickname: data.nickname,
@@ -126,19 +128,21 @@ app.post('/auth/register', async (req, res) => {
     });
 });
 
-// 로그인
+// 로그인 (JSON 방식)
 app.post('/auth/login', async (req, res) => {
     const body = req.body;
+    console.log(req.body);
+
     if (!body.username)
-        return res.status(400).send('username을 보내주세요');
+        return res.status(400).json({ message: 'username을 보내주세요' });
     else if (!body.password)
-        return res.status(400).send('password를 보내주세요');
+        return res.status(400).json({ message: 'password를 보내주세요' });
 
     const user = users.find(
         (u) => u.username == body.username && u.password == body.password
     );
     if (!user)
-        return res.status(401).send('아이디 또는 비밀번호가 일치하지 않습니다');
+        return res.status(401).json({ message: '아이디 또는 비밀번호가 일치하지 않습니다' });
 
     // [추가] e-캠퍼스 계정 로그인 시 최신 데이터 자동 동기화
     if (user.isEcampus) {
@@ -152,7 +156,7 @@ app.post('/auth/login', async (req, res) => {
     const id = randomUUID();
     sessions.set(id, user.id);
     res.cookie(cookieName, id, cookieOptions);
-    res.send({
+    return res.json({
         message: '로그인 성공',
         user: {
             id: user.id,
@@ -164,13 +168,14 @@ app.post('/auth/login', async (req, res) => {
     });
 });
 
+// 세션 복원 / 현재 로그인 사용자 조회 (JSON 방식)
 app.get('/auth/me', (req, res) => {
     const user = users.find((entry) => entry.id === sessions.get(sessionId(req)));
     res.set('Cache-Control', 'no-store');
     if (!user)
-        return res.status(401).send('로그인이 필요합니다');
+        return res.status(401).json({ message: '로그인이 필요합니다' });
 
-    res.send({
+    return res.json({
         user: {
             id: user.id,
             username: user.username,
@@ -181,29 +186,31 @@ app.get('/auth/me', (req, res) => {
     });
 });
 
+// 로그아웃 (JSON 방식)
 app.post('/auth/logout', (req, res) => {
     sessions.delete(sessionId(req));
-    res.clearCookie(cookieName, cookieOptions).send({ message: '로그아웃 성공' });
+    return res.clearCookie(cookieName, cookieOptions).json({ message: '로그아웃 성공' });
 });
+
 // e-캠퍼스 수동 동기화 기능
 app.post('/api/ecampus/sync', async function (req, res) {
     const user = users.find(function (entry) {
         return entry.id === sessions.get(sessionId(req));
     });
-    if (!user) return res.status(401).send('로그인이 필요합니다.');
-    if (!user.isEcampus) return res.status(403).send('e-캠퍼스 연동 계정이 아닙니다.');
+    if (!user) return res.status(401).json({ message: '로그인이 필요합니다.' });
+    if (!user.isEcampus) return res.status(403).json({ message: 'e-캠퍼스 연동 계정이 아닙니다.' });
 
     try {
         const crawled = await fetchEcampusAll(user.username, user.password);
         mergeEcampusData(user, crawled);
-        res.send({
+        return res.json({
             message: `과제 ${crawled.tasks.length}개, 알림 ${crawled.notices.length}개, 쪽지 ${crawled.messages.length}개를 가져왔습니다.`,
             tasks: user.tasks,
             notices: user.notices,
             messages: user.messages
         });
     } catch (error) {
-        res.status(500).send(error.message || 'e-캠퍼스 연동 중 오류가 발생했습니다.');
+        return res.status(500).json({ message: error.message || 'e-캠퍼스 연동 중 오류가 발생했습니다.' });
     }
 });
 
@@ -211,9 +218,9 @@ app.post('/api/ecampus/sync', async function (req, res) {
 app.get('/planner/:username', (req, res) => {
     const user = users.find((u) => u.username == req.params.username);
     if (!user)
-        return res.status(404).send('사용자를 찾을 수 없습니다');
+        return res.status(404).json({ message: '사용자를 찾을 수 없습니다' });
 
-    res.send({
+    return res.json({
         tasks: user.tasks,
         notes: user.notes,
         // [추가] 계정별 공지·쪽지 데이터 함께 반환
@@ -226,7 +233,7 @@ app.get('/planner/:username', (req, res) => {
 app.put('/planner/:username', (req, res) => {
     const user = users.find((u) => u.username == req.params.username);
     if (!user)
-        return res.status(404).send('사용자를 찾을 수 없습니다');
+        return res.status(404).json({ message: '사용자를 찾을 수 없습니다' });
 
     if (Array.isArray(req.body.tasks))
         user.tasks = req.body.tasks;
@@ -238,65 +245,12 @@ app.put('/planner/:username', (req, res) => {
     if (Array.isArray(req.body.messages))
         user.messages = req.body.messages;
 
-    res.send({
+    return res.json({
         tasks: user.tasks,
         notes: user.notes,
         notices: user.notices,
         messages: user.messages
     });
-});
-
-app.get('/user', (req, res) => {
-    res.send(users);
-});
-
-app.get('/user/:id', (req, res) => {
-    const id = req.params.id;
-    const filtered = users.filter((user) => user.id == id);
-
-    if (filtered.length == 1)
-        res.send(filtered[0]);
-    else
-        res.status(404).send('데이터가 존재하지 않습니다');
-});
-
-app.post('/user', (req, res) => {
-    const body = req.body;
-    if (!body.name)
-        return res.status(400).send('name을 보내주세요');
-    const name = body.name;
-
-    const data = {
-        id: userConuter++,
-        name: name,
-        tasks: [],
-        notes: {}
-    };
-    users.push(data);
-    res.send(data);
-});
-
-app.put('/user/:id', (request, response) => {
-    const id = request.params.id;
-    const user = users.find((user) => user.id == id);
-    if (user) {
-        if (request.body.name)
-            user.name = request.body.name;
-        response.send(user);
-    } else {
-        response.status(404).send('데이터가 존재하지 않습니다.');
-    }
-});
-
-app.delete('/user/:id', (request, response) => {
-    const id = request.params.id;
-    const index = users.findIndex((user) => user.id == id);
-    if (index != -1) {
-        users.splice(index, 1);
-        response.send('제거했습니다');
-    } else {
-        response.status(404).send('데이터가 존재하지 않습니다.');
-    }
 });
 
 function startServer(defaultPort = 4173) {
