@@ -8,31 +8,21 @@ const monthFormat = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: '
 const dayKeys = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
 const holidays = {};
-const loadedYears = new Set();
+const loadedYears = {};
 
-async function loadHolidays(year) {
-  if (loadedYears.has(year)) return;
+function loadHolidays(year) {
+  if (loadedYears[year]) return;
+  loadedYears[year] = true;
 
-  loadedYears.add(year);
-
-  try {
-    const response = await fetch(`/api/holidays/${year}`);
-
-    if (!response.ok) {
-      throw new Error('공휴일 조회 실패');
+  $.getJSON('/api/holidays/' + year, function (result) {
+    for (let i = 0; i < result.length; i++) {
+      holidays[result[i].date] = result[i].localName;
     }
-
-    const result = await response.json();
-
-    for (const holiday of result) {
-      holidays[holiday.date] = holiday.localName;
-    }
-
     renderCalendar();
-  } catch (error) {
-    loadedYears.delete(year);
-    console.error(error);
-  }
+  }).fail(function () {
+    loadedYears[year] = false;
+    console.error('공휴일 조회 실패');
+  });
 }
 
 const byId = (id) => document.getElementById(id);
@@ -168,10 +158,15 @@ function renderTasks() {
   const label = shortDateFormat.format(localDate(selectedDate));
   if (date.textContent !== label) date.textContent = label;
 
-  const tasks = data.tasks.filter((task) =>
-    task.date === selectedDate &&
-    (categoryFilter === 'all' || task.category === categoryFilter)
-  );
+  const tasks = [];
+  for (let i = 0; i < data.tasks.length; i++) {
+    const task = data.tasks[i];
+    if (task.date === selectedDate) {
+      if (categoryFilter === 'all' || task.category === categoryFilter) {
+        tasks.push(task);
+      }
+    }
+  }
   const completed = tasks.filter((task) => task.done).length;
   const counts = { all: tasks.length, open: tasks.length - completed, done: completed };
 
@@ -263,7 +258,12 @@ function renderCalendar() {
     const key = dateKey(date);
     loadHolidays(date.getFullYear());
     const dayTasks = tasksByDate.get(key) || [];
-    const ecampusTasks = dayTasks.filter(isEcampusTask);
+    const ecampusTasks = [];
+    for (let i = 0; i < dayTasks.length; i++) {
+      if (isEcampusTask(dayTasks[i])) {
+        ecampusTasks.push(dayTasks[i]);
+      }
+    }
     const hasTasks = dayTasks.length > 0;
     const button = document.createElement('button');
     button.type = 'button';
@@ -271,31 +271,39 @@ function renderCalendar() {
     button.dataset.date = key;
     button.className = 'calendar-day';
     button.classList.toggle('is-outside', date.getMonth() !== calendarMonth.getMonth());
-    button.classList.toggle('has-tasks', dayTasks.some(task => !isEcampusTask(task)));
+    for (let i = 0; i < dayTasks.length; i++) {
+      if (!isEcampusTask(dayTasks[i])) {
+        button.classList.add('has-tasks');
+        break;
+      }
+    }
     const number = document.createElement('span');
     number.className = 'calendar-date-number';
     number.textContent = date.getDate();
-    button.append(number);
-    for (const task of ecampusTasks) {
+    button.appendChild(number);
+    for (let i = 0; i < ecampusTasks.length; i++) {
+      const task = ecampusTasks[i];
       const bar = document.createElement('span');
       bar.className = 'ecampus-calendar-bar';
-      bar.classList.toggle('is-done', Boolean(task.done));
+      if (task.done) {
+        bar.className = 'ecampus-calendar-bar is-done';
+      }
       bar.textContent = task.title.replace(/^\[이캠\]\s*/, '');
       bar.title = bar.textContent;
-      button.append(bar);
+      button.appendChild(bar);
     }
 
     // 공휴일 및 주말 표시
-    if (holidays[key] || date.getDay() === 0 || date.getDay() === 6) {
+    const weekday = date.getDay();
+    if (holidays[key]) {
       button.classList.add('is-holiday');
-
-      if (holidays[key]) {
-        button.title = holidays[key];
-      } else if (date.getDay() === 0) {
-        button.title = '일요일';
-      } else {
-        button.title = '토요일';
-      }
+      button.title = holidays[key];
+    } else if (weekday === 0) {
+      button.classList.add('is-holiday');
+      button.title = '일요일';
+    } else if (weekday === 6) {
+      button.classList.add('is-holiday');
+      button.title = '토요일';
     }
 
     button.tabIndex = key === focusedDate ? 0 : -1;
@@ -519,12 +527,13 @@ setInterval(() => {
   if (!document.hidden && today !== dateKey(new Date())) render();
 }, 60000);
 
-const categoryFilterEl = byId('category-filter');
+const categoryFilterEl = document.getElementById('category-filter');
+function changeCategory() {
+  categoryFilter = categoryFilterEl.value;
+  renderTasks();
+}
 if (categoryFilterEl) {
-  categoryFilterEl.addEventListener('change', (event) => {
-    categoryFilter = event.target.value;
-    renderTasks();
-  });
+  categoryFilterEl.addEventListener('change', changeCategory);
 }
 const calendarJumpEl = byId('calendar-jump');
 if (calendarJumpEl) {
